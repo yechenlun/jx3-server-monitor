@@ -1,0 +1,21 @@
+# 依赖
+node_modules/
+package-lock.json.bak
+
+# 构建产物
+dist/
+build/
+发布/目录版/*/resources/app/node_modules/
+
+# 运行数据
+日志/*.log
+config/monitor.json
+config/*.local.json
+
+# 临时文件
+*.tmp
+*.bak
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

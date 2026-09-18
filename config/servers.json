@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "updatedAt": "2026-09-18",
+  "source": "布丁按键2.02 内置表 + 2026-09-18 本机实测校验",
+  "note": "port 为剑网三登录/网关端口；enabled=false 表示实测不通或疑似已合并，仅供参照。",
+  "servers": [
+    { "id": "wj-meijianxue",   "region": "无界区", "name": "眉间雪",   "host": "109.244.61.234", "port": 3724, "enabled": true,  "lastCheck": "2026-09-18", "checkResult": "ok",      "latencyMs": 79 },
+    { "id": "wj-shanhaixf",    "region": "无界区", "name": "山海相逢", "host": "109.244.61.231", "port": 3724, "enabled": true,  "lastCheck": "2026-09-18", "checkResult": "ok",      "latencyMs": 49 },
+    { "id": "dx-longzhenghd",  "region": "电信区", "name": "龙争虎斗", "host": "109.244.61.69",  "port": 3724, "enabled": true,  "lastCheck": "2026-09-18", "checkResult": "ok",      "latencyMs": 48 },
+    { "id": "dx-jiandanqx",    "region": "电信区", "name": "剑胆琴心", "host": "109.244.61.42",  "port": 3724, "enabled": true,  "lastCheck": "2026-09-18", "checkResult": "ok",      "latencyMs": 48 },
+    { "id": "dx-juedaitj",     "region": "电信区", "name": "绝代天骄", "host": "109.244.61.178", "port": 3724, "enabled": true,  "lastCheck": "2026-09-18", "checkResult": "ok",      "latencyMs": 46 },
+    { "id": "dx-douzhuaxy",    "region": "电信区", "name": "斗转星移", "host": "109.244.61.133", "port": 3724, "enabled": true,  "lastCheck": "2026-09-18", "checkResult": "ok",      "latencyMs": 52 },
+    { "id": "dx-qiankunyz",    "region": "电信区", "name": "乾坤一掷", "host": "109.244.61.154", "port": 3724, "enabled": true,  "lastCheck": "2026-09-18", "checkResult": "ok",      "latencyMs": 50 },
+    { "id": "dx-youyuelun",    "region": "电信区", "name": "幽月轮",   "host": "109.244.61.117", "port": 3724, "enabled": true,  "lastCheck": "2026-09-18", "checkResult": "ok",      "latencyMs": 50 },
+    { "id": "dx-mengjiangn",   "region": "电信区", "name": "梦江南",   "host": "109.244.61.59",  "port": 3724, "enabled": true,  "lastCheck": "2026-09-18", "checkResult": "ok",      "latencyMs": 44 },
+    { "id": "dx-changancheng", "region": "电信区", "name": "长安城",   "host": "109.244.61.52",  "port": 3724, "enabled": false, "lastCheck": "2026-09-18", "checkResult": "timeout", "latencyMs": null, "remark": "实测 2501ms 超时；官方数据互通公告显示长安城早已并入其他服务器，疑似名单过期" },
+    { "id": "dx-weiwozun",     "region": "电信区", "name": "唯我独尊", "host": "109.244.61.89",  "port": 3724, "enabled": true,  "lastCheck": "2026-09-18", "checkResult": "ok",      "latencyMs": 55 },
+    { "id": "dx-dielianhua",   "region": "电信区", "name": "蝶恋花",   "host": "109.244.61.112", "port": 3724, "enabled": true,  "lastCheck": "2026-09-18", "checkResult": "ok",      "latencyMs": 57 },
+    { "id": "sx-tianeping",    "region": "双线区", "name": "天鹅坪",   "host": "109.244.62.129", "port": 3724, "enabled": true,  "lastCheck": "2026-09-18", "checkResult": "ok",      "latencyMs": 53 },
+    { "id": "sx-pozhenzi",     "region": "双线区", "name": "破阵子",   "host": "109.244.62.128", "port": 3724, "enabled": true,  "lastCheck": "2026-09-18", "checkResult": "ok",      "latencyMs": 43 },
+    { "id": "sx-feilongzt",    "region": "双线区", "name": "飞龙在天", "host": "109.244.62.130", "port": 3724, "enabled": true,  "lastCheck": "2026-09-18", "checkResult": "ok",      "latencyMs": 49 }
+  ]
+}
