@@ -21,7 +21,7 @@
 ## 二、目录结构
 
 ```
-Proj_007_剑网三开服监控\
+D:\DeepSeek Harness\Proj_007_剑网三开服监控\
 ├── AGENTS.md                     项目执行规则（最高优先级入口）
 ├── README.md                     本文件
 ├── config\
