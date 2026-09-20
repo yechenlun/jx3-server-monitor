@@ -72,10 +72,18 @@ app.whenReady().then(async () => {
       await win.loadURL(TARGET_URL);
       await delay(1500);
 
-      // 可选：截图前切换皮肤（SHOT_SKIN=dark|light）
+      // 可选：截图前切换皮肤（SHOT_SKIN=dark|light|green|gold|rose|black）
       if (process.env.SHOT_SKIN) {
         await win.webContents.executeJavaScript(
           `document.documentElement.dataset.skin = ${JSON.stringify(process.env.SHOT_SKIN)};`,
+        );
+        await delay(400);
+      }
+
+      // 可选：截图前点击某个元素（如 SHOT_CLICK=btnSkin 展开皮肤菜单）
+      if (process.env.SHOT_CLICK) {
+        await win.webContents.executeJavaScript(
+          `document.getElementById(${JSON.stringify(process.env.SHOT_CLICK)}).click();`,
         );
         await delay(400);
       }

@@ -22,6 +22,18 @@ const WEEKDAYS = [
 
 const CHECK_TEXT = { ok: '正常', refused: '不通', timeout: '超时', unknown: '未校验' };
 
+// 皮肤清单：新增皮肤只要在 style.css 加一个 :root[data-skin="..."] 块，再在这里登记一行即可。
+// swatch 是标题栏按钮与菜单里显示的三色预览（底色 / 主色 / 文字色）。
+const SKINS = [
+  { id: 'dark', name: '启动器深色', swatch: ['#0f1116', '#3b5bff', '#e9ecf2'] },
+  { id: 'black', name: '极夜（纯黑）', swatch: ['#000000', '#3b5bff', '#e9ecf2'] },
+  { id: 'green', name: '青竹', swatch: ['#0c1210', '#22a06b', '#e6f0eb'] },
+  { id: 'gold', name: '暗金', swatch: ['#0f0d09', '#c9a227', '#f2ece0'] },
+  { id: 'rose', name: '玫瑰', swatch: ['#120d12', '#d6336c', '#f2e8f0'] },
+  { id: 'light', name: '浅色', swatch: ['#f4f5f7', '#2f4ce0', '#1c1f26'] },
+  { id: 'system', name: '跟随系统', swatch: ['#0f1116', '#f4f5f7', '#3b5bff'] },
+];
+
 const appState = {
   settings: null,
   targets: [],
@@ -261,7 +273,6 @@ function fillSettingsForm() {
 
   $('setCloseToTray').checked = settings.closeToTray !== false;
   $('setAutoStart').checked = settings.autoStart === true;
-  $('selSkin').value = settings.skin || 'dark';
 
   renderWeekdays(maintenance.days || []);
   fillVoiceOptions(voice.voiceName || '');
@@ -387,7 +398,7 @@ function collectSettings() {
   base.closeToTray = $('setCloseToTray').checked;
   base.autoStart = $('setAutoStart').checked;
   base.repeatAlertMinutes = Number($('setRepeatAlert').value) || 0;
-  base.skin = $('selSkin').value || 'dark';
+  // 皮肤由标题栏的菜单管理，此处不覆盖（沿用 appState.settings.skin 的当前值）
 
   return base;
 }
@@ -523,12 +534,19 @@ function bindEvents() {
     api.invoke('window:close').catch(() => {});
   });
 
-  // 皮肤：切换即时生效并立即落盘（与提醒方式复选框的交互一致）
-  $('selSkin').addEventListener('change', async () => {
-    const skin = $('selSkin').value || 'dark';
-    appState.settings.skin = skin;
-    applySkin(skin);
-    await api.invoke('settings:save', { settings: appState.settings, targets: appState.targets });
+  // 皮肤菜单（标题栏）：按钮开合面板，点击面板外收起
+  $('btnSkin').addEventListener('click', (event) => {
+    event.stopPropagation();
+    const menu = $('skinMenu');
+    if (menu.hidden) renderSkinMenu();
+    menu.hidden = !menu.hidden;
+  });
+
+  document.addEventListener('click', (event) => {
+    const menu = $('skinMenu');
+    if (!menu || menu.hidden) return;
+    if (event.target && event.target.closest && event.target.closest('.titlebar-tools')) return;
+    menu.hidden = true;
   });
 
   $('btnClearLog').addEventListener('click', () => {
@@ -643,6 +661,82 @@ function resolveSkin(skin) {
 function applySkin(skin) {
   document.documentElement.dataset.skin = resolveSkin(skin);
   appState.skin = skin;
+  updateSkinSwatch();
+}
+
+/** 当前皮肤设置（保留「跟随系统」这个原值，不解析） */
+function currentSkinSetting() {
+  return (appState.settings && appState.settings.skin) || 'dark';
+}
+
+/** 生成一个三色预览点 */
+function buildSwatch(colors) {
+  const box = document.createElement('span');
+  box.className = 'skin-swatch';
+  for (const color of colors) {
+    const dot = document.createElement('i');
+    dot.style.background = color;
+    box.appendChild(dot);
+  }
+  return box;
+}
+
+/** 刷新标题栏按钮上的当前皮肤预览 */
+function updateSkinSwatch() {
+  const target = $('skinSwatch');
+  if (!target) return;
+  const skin = SKINS.find((item) => item.id === currentSkinSetting()) || SKINS[0];
+  target.innerHTML = '';
+  for (const color of skin.swatch) {
+    const dot = document.createElement('i');
+    dot.style.background = color;
+    target.appendChild(dot);
+  }
+  target.title = skin.name;
+}
+
+/** 生成皮肤选择面板 */
+function renderSkinMenu() {
+  const menu = $('skinMenu');
+  if (!menu) return;
+  menu.innerHTML = '';
+
+  const title = document.createElement('div');
+  title.className = 'skin-menu-title';
+  title.textContent = '更换皮肤';
+  menu.appendChild(title);
+
+  const current = currentSkinSetting();
+  for (const skin of SKINS) {
+    const option = document.createElement('button');
+    option.className = skin.id === current ? 'skin-option active' : 'skin-option';
+    option.append(buildSwatch(skin.swatch));
+
+    const name = document.createElement('span');
+    name.className = 'skin-name';
+    name.textContent = skin.name;
+    option.appendChild(name);
+
+    if (skin.id === current) {
+      const check = document.createElement('span');
+      check.className = 'skin-check';
+      check.textContent = '✓';
+      option.appendChild(check);
+    }
+
+    option.addEventListener('click', () => { void changeSkin(skin.id); });
+    menu.appendChild(option);
+  }
+}
+
+/** 切换皮肤：即时生效并立即落盘，随后收起面板 */
+async function changeSkin(skinId) {
+  appState.settings.skin = skinId;
+  applySkin(skinId);
+  renderSkinMenu();
+  const menu = $('skinMenu');
+  if (menu) menu.hidden = true;
+  await api.invoke('settings:save', { settings: appState.settings, targets: appState.targets });
 }
 
 async function boot() {

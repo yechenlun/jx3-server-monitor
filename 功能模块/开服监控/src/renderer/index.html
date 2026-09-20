@@ -19,9 +19,19 @@
           <div class="titlebar-sub" id="titlebarSub">正在准备…</div>
         </div>
       </div>
-      <div class="titlebar-buttons">
-        <button class="win-btn" id="btnMinimize" title="最小化">—</button>
-        <button class="win-btn" id="btnClose" title="关闭">✕</button>
+      <div class="titlebar-tools">
+        <button class="tool-btn" id="btnSkin" title="更换皮肤">
+          <span class="skin-swatch" id="skinSwatch"></span>
+          皮肤
+        </button>
+        <div class="skin-menu" id="skinMenu" hidden>
+          <div class="skin-menu-title">更换皮肤</div>
+          <!-- 可选项由 app.js 依据 SKINS 清单生成，避免皮肤列表两处维护 -->
+        </div>
+        <div class="titlebar-buttons">
+          <button class="win-btn" id="btnMinimize" title="最小化">—</button>
+          <button class="win-btn" id="btnClose" title="关闭">✕</button>
+        </div>
       </div>
     </header>
 
@@ -187,13 +197,7 @@
 
       <fieldset>
         <legend>通用</legend>
-        <label class="row">皮肤
-          <select id="selSkin">
-            <option value="dark">启动器深色（默认）</option>
-            <option value="light">浅色</option>
-            <option value="system">跟随系统</option>
-          </select>
-        </label>
+        <p class="hint">皮肤切换已移至窗口右上角标题栏。</p>
         <label class="check"><input type="checkbox" id="setCloseToTray"> 关闭按钮最小化到托盘</label>
         <label class="check"><input type="checkbox" id="setAutoStart"> 开机自动启动</label>
       </fieldset>
