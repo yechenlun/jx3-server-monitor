@@ -270,7 +270,9 @@ function showMainWindow() {
 function createMainWindow() {
   mainWindow = new BrowserWindow({
     width: 620,
-    height: 640,
+    // 高度：按「比原先矮 2cm」调整。1cm ≈ 37.8 DIP（CSS 像素），2cm ≈ 76，
+    // 故 640 → 564。DIP 是 1/96 英寸的逻辑单位，该换算与系统缩放比例无关。
+    height: 564,
     minWidth: 520,
     minHeight: 520,
     title: '剑网三 开服监控',

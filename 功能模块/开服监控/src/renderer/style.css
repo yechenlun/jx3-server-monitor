@@ -504,7 +504,8 @@ button.link:hover {
   grid-template-columns: 1fr 1fr;
   align-items: stretch;   /* 左列被拉伸到与右列同高 */
   gap: 8px;
-  margin-bottom: 12px;
+  /* 与下方日志区的间距：窗口矮了 2cm 后，12px 会让视图初始就多出 3px 而出现滚动条 */
+  margin-bottom: 8px;
 }
 
 .metric {
