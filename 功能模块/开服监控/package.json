@@ -11,6 +11,7 @@
     "check:dom": "node scripts/check-dom.js",
     "test": "node --test",
     "smoke": "node scripts/smoke.js",
+    "icon": "node scripts/gen-icon.js",
     "assets": "powershell -ExecutionPolicy Bypass -File scripts/gen-assets.ps1",
     "pack": "node scripts/build.js"
   },

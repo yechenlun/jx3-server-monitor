@@ -45,12 +45,13 @@
 │       ├── popup.html
 │       ├── popup.css
 │       └── popup.js
-├── assets\                   托盘图标五态 + 提示音（由脚本生成）
+├── assets\                   程序图标 + 托盘图标五态 + 提示音（由脚本生成）
 ├── scripts\
-│   ├── check.js              语法检查
+│   ├── check.js              语法检查（含版本号一致性断言）
 │   ├── smoke.js              Electron 冒烟测试
 │   ├── verify-real.js        对真实区服做端到端判定验证
-│   └── gen-assets.ps1        生成图标与提示音素材
+│   ├── gen-icon.js           生成程序图标 / 托盘图标 / 标题栏遮罩（纯 Node）
+│   └── gen-assets.ps1        只生成提示音 alert.wav
 ├── tests\                    单元测试（node:test）
 └── config\ 日志\             运行时生成（已在 .gitignore 中忽略）
 ```
@@ -124,11 +125,13 @@ npm run preview      # 默认 http://127.0.0.1:8099/
 
 | 命令 | 作用 | 本次结果 |
 |---|---|---|
-| `npm run check` | 对所有 JS 文件做语法解析检查 | 20 个文件，失败 0 |
-| `npm test` | 单元测试（探测四态、状态机防抖、维护时段、配置兼容） | 36 项，失败 0 |
+| `npm run check` | 对所有 JS 文件做语法解析检查，并断言页脚版本号与 `package.json` 一致 | 29 个文件，失败 0 |
+| `npm test` | 单元测试（探测四态、状态机防抖、维护时段、配置兼容） | 39 项，失败 0 |
+| `npm run check:dom` | 检查 html 的 id 与脚本引用是否一一对应 | 无缺失引用，失败 0 |
 | `npm run smoke` | 真实启动 Electron，用调试协议检查界面 | 13 项，失败 0 |
 | `node scripts/verify-real.js` | 对真实区服做端到端判定验证（需联网） | 4 项，失败 0 |
-| `npm run assets` | 重新生成托盘图标与提示音 | — |
+| `npm run icon` | 重新生成程序图标、托盘图标与标题栏遮罩 | 8 个文件 |
+| `npm run assets` | 重新生成提示音 `alert.wav` | — |
 
 ---
 
@@ -154,7 +157,10 @@ npm run preview      # 默认 http://127.0.0.1:8099/
 - 可选重复提醒、可选开机自启（`app.setLoginItemSettings`，写 HKCU 无需管理员）、
   可选开服后启动游戏启动器
 - 区服管理：一键名单校验、导入 / 导出 JSON、多选监控
-- 托盘五态图标随状态变色，托盘菜单可快速切换区服
+- **统一程序图标**：窗口 / 任务栏 / 托盘 / 标题栏使用同一枚图形（电源符号）；
+  标题栏图标为「皮肤主色底 + 白色遮罩符号」，换任何配色都保持高对比
+- **托盘五态图标**随状态变色，托盘菜单可快速切换区服
+- **页脚显示程序版本号**，取自 `package.json`（主进程 `app.getVersion()`），与安装包同源
 - 单实例保护、关闭最小化到托盘、休眠唤醒后重置防抖并补探测
 
 ---
