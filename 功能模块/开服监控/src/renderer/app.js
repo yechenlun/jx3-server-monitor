@@ -1064,7 +1064,7 @@ const PREVIEW_STATE_TEXT = { checking: '检测中', online: '已开服', mainten
 
 // 预览模式下没有主进程可读 package.json，这里给出与 package.json 一致的版本号；
 // scripts/check.js 会断言两者相同，避免预览与真实程序显示不同版本。
-const PREVIEW_VERSION = '1.0.0';
+const PREVIEW_VERSION = '1.1.0';
 
 function mountPreviewBanner() {
   // 刻意不插入顶部横幅：横幅会改变布局，使预览效果与真实程序界面不一致。
