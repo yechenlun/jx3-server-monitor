@@ -70,13 +70,50 @@ test('间隔计算：网络异常优先', () => {
   assert.strictEqual(interval, 15000);
 });
 
-test('间隔计算：已开服走保活间隔', () => {
-  const interval = computeIntervalMs(SETTINGS, {
+test('间隔计算：已开服走保活间隔（未开启开服即停止）', () => {
+  const interval = computeIntervalMs({ ...SETTINGS, stopOnOnline: false }, {
     networkOk: true,
     serverState: ServerState.ONLINE,
     maintenanceActive: false,
   });
   assert.strictEqual(interval, 30000);
+});
+
+test('开服即停止：stopOnOnline 为真时返回 0，不再排下一次探测', () => {
+  const interval = computeIntervalMs({ ...SETTINGS, stopOnOnline: true }, {
+    networkOk: true,
+    serverState: ServerState.ONLINE,
+    maintenanceActive: false,
+  });
+  assert.strictEqual(interval, 0);
+});
+
+test('开服即停止只对已开服生效，维护中仍按节奏探测', () => {
+  assert.strictEqual(
+    computeIntervalMs({ ...SETTINGS, stopOnOnline: true }, {
+      networkOk: true,
+      serverState: ServerState.MAINTENANCE,
+      maintenanceActive: true,
+    }),
+    3000,
+  );
+  assert.strictEqual(
+    computeIntervalMs({ ...SETTINGS, stopOnOnline: true }, {
+      networkOk: true,
+      serverState: ServerState.MAINTENANCE,
+      maintenanceActive: false,
+    }),
+    10000,
+  );
+});
+
+test('开服即停止不影响网络异常时的重试节奏', () => {
+  const interval = computeIntervalMs({ ...SETTINGS, stopOnOnline: true }, {
+    networkOk: false,
+    serverState: ServerState.ONLINE,
+    maintenanceActive: false,
+  });
+  assert.strictEqual(interval, 15000);
 });
 
 test('间隔计算：未开服时按是否处于维护时段取不同间隔', () => {

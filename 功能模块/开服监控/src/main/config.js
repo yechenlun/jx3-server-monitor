@@ -22,6 +22,7 @@ const DEFAULT_SETTINGS = {
     intervalMaintenanceMs: 3000,
     intervalOnlineMs: 30000,
     intervalNetErrorMs: 15000,
+    stopOnOnline: true,        // 判定为「已开服」后是否停止该目标的监控
     onlineStreak: 2,
     offlineStreak: 3,
     maxConcurrent: 4,

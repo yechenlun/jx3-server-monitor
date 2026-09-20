@@ -115,15 +115,20 @@ function applyState(payload) {
   const primary = payload.targets.find((item) => item.monitoring) || payload.targets[0] || null;
   const snapshot = primary ? primary.snapshot : null;
 
-  const displayKey = payload.monitoring ? (snapshot ? snapshot.displayState : 'checking') : 'idle';
+  // primaryState 由主进程算好：因开服自动停止后仍保留「已开服」，而不是退回「未监控」
+  const displayKey = payload.primaryState || 'idle';
   const style = STATUS_STYLE[displayKey] || STATUS_STYLE.idle;
 
   $('statusDot').style.background = style.color;
   $('statusText').style.color = style.color;
   $('statusText').textContent = style.text;
-  $('statusSub').textContent = payload.monitoring && payload.maintenanceActive
-    ? `${style.sub}（当前处于维护时段）`
-    : style.sub;
+  if (payload.autoStopped) {
+    $('statusSub').textContent = '监控已完成：已开服并自动停止（再次点击「开始监控」可重新开始）';
+  } else if (payload.monitoring && payload.maintenanceActive) {
+    $('statusSub').textContent = `${style.sub}（当前处于维护时段）`;
+  } else {
+    $('statusSub').textContent = style.sub;
+  }
 
   $('metricLatency').textContent = snapshot && snapshot.lastLatencyMs ? `${snapshot.lastLatencyMs} ms` : '—';
   $('metricLastCheck').textContent = snapshot && snapshot.lastCheckAt ? formatClock(snapshot.lastCheckAt) : '—';
@@ -140,9 +145,13 @@ function applyState(payload) {
   const interval = payload.maintenanceActive
     ? settings.intervalMaintenanceMs
     : settings.intervalIdleMs;
-  $('intervalInfo').textContent = payload.monitoring
-    ? `轮询 ${Math.round(interval / 1000)} 秒`
-    : '轮询 —';
+  if (payload.autoStopped) {
+    $('intervalInfo').textContent = '轮询 已停止';
+  } else {
+    $('intervalInfo').textContent = payload.monitoring
+      ? `轮询 ${Math.round(interval / 1000)} 秒`
+      : '轮询 —';
+  }
 
   updateChannelInfo(payload.enabledChannels || []);
 }
@@ -222,6 +231,7 @@ function fillSettingsForm() {
   $('setIntervalIdle').value = settings.intervalIdleMs;
   $('setIntervalOnline').value = settings.intervalOnlineMs;
   $('setIntervalNetError').value = settings.intervalNetErrorMs;
+  $('setStopOnOnline').checked = settings.stopOnOnline !== false;
 
   $('ntSound').checked = notify.sound === true;
   $('ntVoice').checked = notify.voice === true;
@@ -336,6 +346,7 @@ function collectSettings() {
   base.intervalIdleMs = Number($('setIntervalIdle').value) || 10000;
   base.intervalOnlineMs = Number($('setIntervalOnline').value) || 0;
   base.intervalNetErrorMs = Number($('setIntervalNetError').value) || 15000;
+  base.stopOnOnline = $('setStopOnOnline').checked;
 
   base.notify = {
     ...(base.notify || {}),
@@ -677,6 +688,7 @@ const PREVIEW_SETTINGS = {
   intervalMaintenanceMs: 3000,
   intervalOnlineMs: 30000,
   intervalNetErrorMs: 15000,
+  stopOnOnline: true,
   onlineStreak: 2,
   offlineStreak: 3,
   maxConcurrent: 4,
@@ -738,6 +750,7 @@ function createMockApi() {
   const logListeners = new Set();
 
   let monitoring = false;
+  let autoStopped = false;
   let startedAt = 0;
   let timer = null;
   let tick = 0;
@@ -773,17 +786,22 @@ function createMockApi() {
   }
 
   function statePayload() {
+    // 与桌面程序保持一致：因开服自动停止后，仍显示「已开服」而不是退回「未监控」
+    let primaryState = 'idle';
+    if (monitoring || autoStopped) primaryState = serverState;
+
     return {
       monitoring,
+      autoStopped,
       startedAt,
       networkOk: true,
       maintenanceActive: false,
       enabledChannels: enabledChannelNames(),
-      primaryState: monitoring ? serverState : 'idle',
+      primaryState,
       targets: targets.map((item) => ({
         ...item,
         monitoring: monitoring && item.monitoring !== false,
-        snapshot: monitoring ? snapshot() : null,
+        snapshot: (monitoring || autoStopped) ? snapshot() : null,
       })),
     };
   }
@@ -925,6 +943,17 @@ function createMockApi() {
         if (wasOffline) {
           emitLog('state', `蝶恋花 已开服（登录网关延时 ${latency} 毫秒）`);
           triggerAlert();
+          // 与桌面程序保持一致：全部目标开服后自动停止监控
+          if (settings.stopOnOnline === true) {
+            monitoring = false;
+            autoStopped = true;
+            startedAt = 0;
+            if (timer) {
+              clearTimeout(timer);
+              timer = null;
+            }
+            emitLog('info', '全部监控区服均已开服（蝶恋花），监控已自动停止');
+          }
         }
       }
     }
@@ -947,6 +976,7 @@ function createMockApi() {
 
       case 'monitor:start':
         monitoring = true;
+        autoStopped = false;
         startedAt = Date.now();
         tick = 0;
         onlineCount = 0;

@@ -43,6 +43,7 @@ const runtime = {
   protocolDriftCount: 0,
   offlineSince: new Map(),    // targetId -> 开始持续离线的时间戳
   abnormalAlerted: new Set(), // 已就「异常离线」告警过的 targetId
+  autoStopped: false,         // 是否因「已开服」而自动停止了监控
   quitting: false,
 };
 
@@ -110,15 +111,51 @@ function statePayload() {
     });
   }
   const primary = list.find((item) => item.monitoring) || list[0] || null;
+  const snapshot = primary ? primary.snapshot : null;
+
+  // 因「已开服」自动停止后，仍显示最后一个状态（已开服），而不是退回「未监控」
+  let primaryState = 'idle';
+  if (runtime.monitoring) primaryState = snapshot ? snapshot.displayState : 'checking';
+  else if (runtime.autoStopped && snapshot) primaryState = snapshot.displayState;
+
   return {
     monitoring: runtime.monitoring,
+    autoStopped: runtime.autoStopped,
     startedAt: runtime.startedAt,
     networkOk: runtime.networkOk,
     maintenanceActive: isMaintenanceNow(getSettings().maintenance),
     enabledChannels: enabledChannels(getSettings().notify || {}),
-    primaryState: primary && primary.snapshot ? primary.snapshot.displayState : 'idle',
+    primaryState,
     targets: list,
   };
+}
+
+/**
+ * 「开服即停止」：当所有监控目标都已开服时，整体停止监控。
+ * 只停开服的那一个是不够的——若其余目标仍在维护，应继续监控它们。
+ * @returns {boolean} 是否触发了自动停止
+ */
+function maybeAutoStop() {
+  if (getSettings().stopOnOnline !== true) return false;
+  if (!runtime.monitoring) return false;
+
+  const targets = activeTargets();
+  if (targets.length === 0) return false;
+
+  const allOnline = targets.every((target) => {
+    const machine = runtime.machines.get(target.id);
+    return machine && machine.state === ServerState.ONLINE;
+  });
+  if (!allOnline) return false;
+
+  runtime.monitoring = false;
+  runtime.autoStopped = true;
+  runtime.startedAt = 0;
+  if (scheduler) scheduler.stop();
+  if (logger) {
+    logger.info(`全部监控区服均已开服（${targets.map((item) => item.name).join('、')}），监控已自动停止`);
+  }
+  return true;
 }
 
 function broadcastState() {
@@ -361,6 +398,7 @@ function handleOutcome(target, outcome) {
       notified: false,
     });
     void dispatchOpenAlert(target, snapshot);
+    maybeAutoStop();
   }
   if (events.includes(StateEvent.CLOSED)) {
     logger.state(`${target.name} 转为维护中`, { targetId: target.id, state: 'maintenance' });
@@ -420,6 +458,7 @@ function startMonitoring(targetIds) {
   }
 
   runtime.monitoring = true;
+  runtime.autoStopped = false;
   runtime.startedAt = Date.now();
   runtime.baselineCheckedAt = 0;
   for (const target of targets) ensureMachine(target);
@@ -431,6 +470,7 @@ function startMonitoring(targetIds) {
 
 function stopMonitoring() {
   runtime.monitoring = false;
+  runtime.autoStopped = false;
   runtime.startedAt = 0;
   if (scheduler) scheduler.stop();
   if (logger) logger.info('已停止监控');

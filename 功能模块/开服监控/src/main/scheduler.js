@@ -46,7 +46,11 @@ function isMaintenanceNow(maintenance, now = new Date()) {
  */
 function computeIntervalMs(settings, ctx) {
   if (!ctx.networkOk) return Number(settings.intervalNetErrorMs) || 15000;
-  if (ctx.serverState === ServerState.ONLINE) return Number(settings.intervalOnlineMs) || 0;
+  if (ctx.serverState === ServerState.ONLINE) {
+    // 开服即停止（默认行为）：返回 0 表示不再为该目标排下一次探测
+    if (settings.stopOnOnline === true) return 0;
+    return Number(settings.intervalOnlineMs) || 0;
+  }
   return ctx.maintenanceActive
     ? (Number(settings.intervalMaintenanceMs) || 3000)
     : (Number(settings.intervalIdleMs) || 10000);

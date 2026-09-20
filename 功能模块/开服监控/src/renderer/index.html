@@ -97,7 +97,8 @@
         <label class="row">维护时段外（毫秒）
           <input type="number" id="setIntervalIdle" min="1000" max="60000" step="500">
         </label>
-        <label class="row">已开服保活（毫秒，0 表示关闭）
+        <label class="check"><input type="checkbox" id="setStopOnOnline"> 监控到「已开服」后自动停止监控（推荐）</label>
+        <label class="row">不自动停止时的保活间隔（毫秒，0 表示关闭）
           <input type="number" id="setIntervalOnline" min="0" max="300000" step="1000">
         </label>
         <label class="row">网络异常重试（毫秒）
