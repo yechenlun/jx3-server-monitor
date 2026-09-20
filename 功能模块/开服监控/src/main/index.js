@@ -1,0 +1,812 @@
+'use strict';
+// 主进程入口：窗口、托盘、单实例、IPC 注册、监控编排、电源事件。
+
+const path = require('node:path');
+const fs = require('node:fs');
+const {
+  app, BrowserWindow, Tray, Menu, ipcMain, nativeImage, shell, dialog, powerMonitor,
+} = require('electron');
+
+const config = require('./config');
+const { Logger } = require('./logger');
+const { probeOnce, checkTcpReachable, ProbeResult, OBSERVED_PACKET_LEN } = require('./probe');
+const { ServerStateMachine, ServerState, StateEvent, STATE_TEXT } = require('./state');
+const { Scheduler, isMaintenanceNow } = require('./scheduler');
+const { CornerPopupManager } = require('./popup');
+const voice = require('./voice');
+const { Notifier, enabledChannels } = require('./notify');
+const serverlist = require('./serverlist');
+
+const APP_ROOT = config.APP_ROOT;
+const ASSETS_DIR = path.join(APP_ROOT, 'assets');
+const SOUND_FILE = path.join(ASSETS_DIR, 'alert.wav');
+
+// 托盘图标五态
+const ICON_FILES = {
+  idle: 'icon-idle.png',
+  checking: 'icon-checking.png',
+  maintenance: 'icon-maintenance.png',
+  online: 'icon-online.png',
+  netError: 'icon-neterror.png',
+};
+
+// 运行期状态
+const runtime = {
+  cfg: null,                  // 完整配置：{ version, settings, targets }
+  servers: [],
+  machines: new Map(),        // targetId -> ServerStateMachine
+  networkOk: true,
+  baselineCheckedAt: 0,
+  monitoring: false,
+  startedAt: 0,
+  protocolBaselineLen: null,  // 首次观测到的报文长度
+  protocolDriftCount: 0,
+  offlineSince: new Map(),    // targetId -> 开始持续离线的时间戳
+  abnormalAlerted: new Set(), // 已就「异常离线」告警过的 targetId
+  quitting: false,
+};
+
+let logger = null;
+let mainWindow = null;
+let tray = null;
+let popupManager = null;
+let notifier = null;
+let scheduler = null;
+
+const smokeBypass = process.env.JX3_MONITOR_SMOKE_BYPASS === '1';
+const gotLock = smokeBypass ? true : app.requestSingleInstanceLock();
+if (!gotLock) {
+  app.quit();
+}
+
+// ---------------------------- 工具函数 ----------------------------
+
+function assetPath(name) {
+  return path.join(ASSETS_DIR, name);
+}
+
+function getSettings() {
+  return runtime.cfg ? runtime.cfg.settings : {};
+}
+
+function findTarget(targetId) {
+  if (!runtime.cfg) return null;
+  return runtime.cfg.targets.find((item) => item.id === targetId) || null;
+}
+
+function activeTargets() {
+  if (!runtime.cfg) return [];
+  return runtime.cfg.targets.filter((item) => item.monitoring !== false);
+}
+
+function ensureMachine(target) {
+  let machine = runtime.machines.get(target.id);
+  if (!machine) {
+    const settings = getSettings();
+    machine = new ServerStateMachine({
+      onlineStreak: settings.onlineStreak,
+      offlineStreak: settings.offlineStreak,
+    });
+    runtime.machines.set(target.id, machine);
+  }
+  return machine;
+}
+
+// ---------------------------- 状态与日志推送 ----------------------------
+
+function statePayload() {
+  const list = [];
+  for (const target of (runtime.cfg ? runtime.cfg.targets : [])) {
+    const machine = runtime.machines.get(target.id);
+    const snapshot = machine ? machine.snapshot() : null;
+    list.push({
+      id: target.id,
+      region: target.region,
+      name: target.name,
+      host: target.host,
+      port: target.port,
+      monitoring: runtime.monitoring && target.monitoring !== false,
+      snapshot,
+    });
+  }
+  const primary = list.find((item) => item.monitoring) || list[0] || null;
+  return {
+    monitoring: runtime.monitoring,
+    startedAt: runtime.startedAt,
+    networkOk: runtime.networkOk,
+    maintenanceActive: isMaintenanceNow(getSettings().maintenance),
+    enabledChannels: enabledChannels(getSettings().notify || {}),
+    primaryState: primary && primary.snapshot ? primary.snapshot.displayState : 'idle',
+    targets: list,
+  };
+}
+
+function broadcastState() {
+  updateTray();
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('state:update', statePayload());
+  }
+}
+
+function pushLog(record) {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('event:log', record);
+  }
+}
+
+// ---------------------------- 托盘 ----------------------------
+
+function loadIcon(key) {
+  const file = assetPath(ICON_FILES[key] || ICON_FILES.idle);
+  if (!fs.existsSync(file)) return nativeImage.createEmpty();
+  return nativeImage.createFromPath(file);
+}
+
+function trayTooltip() {
+  const target = activeTargets()[0] || (runtime.cfg ? runtime.cfg.targets[0] : null);
+  if (!target) return '剑网三 开服监控';
+  const machine = runtime.machines.get(target.id);
+  const snapshot = machine ? machine.snapshot() : null;
+  const stateText = snapshot ? snapshot.stateText : (runtime.monitoring ? '检测中' : '未监控');
+  const latency = snapshot && snapshot.lastLatencyMs ? ` ${snapshot.lastLatencyMs}ms` : '';
+  return `剑网三 开服监控\n${target.name}：${stateText}${latency}`;
+}
+
+function buildTrayMenu() {
+  const targets = runtime.cfg ? runtime.cfg.targets : [];
+  return Menu.buildFromTemplate([
+    { label: '显示主窗口', click: () => showMainWindow() },
+    { type: 'separator' },
+    { label: '开始监控', enabled: !runtime.monitoring, click: () => startMonitoring() },
+    { label: '停止监控', enabled: runtime.monitoring, click: () => stopMonitoring() },
+    {
+      label: '快速切换区服',
+      enabled: targets.length > 0,
+      submenu: targets.map((target) => ({
+        label: `${target.region}-${target.name}`,
+        type: 'radio',
+        checked: target.monitoring !== false,
+        click: () => {
+          for (const item of targets) item.monitoring = item.id === target.id;
+          persistConfig();
+          if (mainWindow && !mainWindow.isDestroyed()) {
+            mainWindow.webContents.send('tray:action', { action: 'switch-target', targetId: target.id });
+          }
+          if (runtime.monitoring) {
+            stopMonitoring();
+            startMonitoring();
+          } else {
+            broadcastState();
+          }
+        },
+      })),
+    },
+    { type: 'separator' },
+    { label: '退出', click: () => { runtime.quitting = true; app.quit(); } },
+  ]);
+}
+
+function updateTray() {
+  if (!tray) return;
+  const payload = statePayload();
+  const keyMap = {
+    idle: 'idle',
+    checking: 'checking',
+    maintenance: 'maintenance',
+    online: 'online',
+    netError: 'netError',
+  };
+  const key = runtime.monitoring ? (keyMap[payload.primaryState] || 'checking') : 'idle';
+  tray.setImage(loadIcon(key));
+  tray.setToolTip(trayTooltip());
+  tray.setContextMenu(buildTrayMenu());
+}
+
+// ---------------------------- 窗口 ----------------------------
+
+function showMainWindow() {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    createMainWindow();
+    return;
+  }
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+}
+
+function createMainWindow() {
+  mainWindow = new BrowserWindow({
+    width: 620,
+    height: 640,
+    minWidth: 520,
+    minHeight: 520,
+    title: '剑网三 开服监控',
+    backgroundColor: '#14161C',
+    show: false,
+    webPreferences: {
+      preload: path.join(__dirname, '..', 'preload', 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+
+  mainWindow.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
+  mainWindow.once('ready-to-show', () => mainWindow.show());
+
+  mainWindow.on('close', (event) => {
+    const closeToTray = getSettings().closeToTray !== false;
+    if (!runtime.quitting && closeToTray) {
+      event.preventDefault();
+      mainWindow.hide();
+    }
+  });
+
+  mainWindow.on('closed', () => {
+    mainWindow = null;
+  });
+}
+
+// ---------------------------- 探测编排 ----------------------------
+
+/** 本机网络基准检查（带缓存），返回本机网络是否正常 */
+async function ensureBaseline() {
+  const settings = getSettings();
+  const baseline = settings.baseline || {};
+  if (baseline.enabled === false) {
+    runtime.networkOk = true;
+    return true;
+  }
+
+  const now = Date.now();
+  const cacheMs = Number(baseline.cacheMs) || 10000;
+  if (now - runtime.baselineCheckedAt < cacheMs) return runtime.networkOk;
+
+  const ok = await checkTcpReachable(baseline.host, baseline.port, 2000);
+  runtime.baselineCheckedAt = now;
+
+  if (ok !== runtime.networkOk) {
+    runtime.networkOk = ok;
+    if (logger) {
+      logger.write(ok ? 'info' : 'warn', ok ? '本机网络已恢复，继续判定' : '本机网络异常，暂停判定（区服状态保持不变）');
+    }
+    // 把网络状态同步给每个状态机（网络异常时不累计防抖计数）
+    for (const target of runtime.cfg.targets) {
+      const machine = runtime.machines.get(target.id);
+      if (machine && !ok) machine.apply({}, { networkOk: false });
+    }
+    broadcastState();
+  } else {
+    runtime.networkOk = ok;
+  }
+  return ok;
+}
+
+async function runProbeFor(target) {
+  const settings = getSettings();
+  const netOk = await ensureBaseline();
+  if (!netOk) {
+    return {
+      result: ProbeResult.UNKNOWN,
+      latencyMs: 0,
+      packetLength: 0,
+      packetHead: '',
+      declaredLen: 0,
+      detail: '本机网络异常，本轮不计入判定',
+      networkOk: false,
+    };
+  }
+
+  const outcome = await probeOnce(
+    { host: target.host, port: target.port },
+    {
+      probeTimeoutMs: settings.probeTimeoutMs,
+      dataWaitMs: settings.dataWaitMs,
+      strictPacketCheck: settings.strictPacketCheck,
+    },
+  );
+  return { ...outcome, networkOk: true };
+}
+
+/** 协议漂移检测：报文长度连续偏离首次观测值时告警 */
+function checkProtocolDrift(outcome) {
+  const settings = getSettings();
+  if (settings.protocolDriftAlert === false) return;
+  if (outcome.result !== ProbeResult.ONLINE) return;
+
+  if (runtime.protocolBaselineLen === null) {
+    runtime.protocolBaselineLen = outcome.packetLength;
+    if (logger) {
+      logger.info(`已记录网关报文基线长度：${outcome.packetLength} 字节（首 4 字节 ${outcome.packetHead || '无'}）`);
+    }
+    return;
+  }
+
+  if (outcome.packetLength !== runtime.protocolBaselineLen) {
+    runtime.protocolDriftCount += 1;
+    if (runtime.protocolDriftCount === 10) {
+      if (logger) {
+        logger.warn(
+          `网关协议可能变更：报文长度已连续 ${runtime.protocolDriftCount} 次偏离基线`
+          + `（基线 ${runtime.protocolBaselineLen} 字节，当前 ${outcome.packetLength} 字节），建议复核`,
+        );
+      }
+    }
+  } else {
+    runtime.protocolDriftCount = 0;
+  }
+}
+
+function handleOutcome(target, outcome) {
+  const machine = ensureMachine(target);
+  const before = machine.state;
+  const { events } = machine.apply(outcome, { at: Date.now(), networkOk: outcome.networkOk !== false });
+  const snapshot = machine.snapshot();
+
+  checkProtocolDrift(outcome);
+  checkAbnormalOffline(target, snapshot);
+
+  // 状态沿日志
+  if (events.includes(StateEvent.NET_ERROR)) {
+    logger.warn('本机网络异常，区服状态保持不变');
+  }
+  if (events.includes(StateEvent.NET_RECOVERED)) {
+    logger.info('本机网络恢复，继续判定');
+  }
+  if (events.includes(StateEvent.OPENED)) {
+    logger.state(`${target.name} 已开服（登录网关延时 ${snapshot.lastLatencyMs} 毫秒）`, {
+      targetId: target.id,
+      state: 'online',
+      latencyMs: snapshot.lastLatencyMs,
+      notified: false,
+    });
+    void dispatchOpenAlert(target, snapshot);
+  }
+  if (events.includes(StateEvent.CLOSED)) {
+    logger.state(`${target.name} 转为维护中`, { targetId: target.id, state: 'maintenance' });
+  }
+  if (events.length === 0 && before === machine.state && outcome.result) {
+    // 未翻转：只写调试级信息，避免刷屏（每轮一条，便于排查）
+    logger.info(
+      `${target.name} 探测结果 ${outcome.result}`
+      + `（延时 ${outcome.latencyMs} 毫秒，报文 ${outcome.packetLength} 字节）`
+      + `${outcome.detail ? '，' + outcome.detail : ''}`,
+      { targetId: target.id, result: outcome.result, latencyMs: outcome.latencyMs },
+    );
+  }
+
+  broadcastState();
+}
+
+async function dispatchOpenAlert(target, snapshot) {
+  const payload = {
+    targetId: target.id,
+    server: target.name,
+    ping: snapshot.lastLatencyMs || null,
+    at: new Date().toISOString(),
+  };
+  const result = await notifier.alert(payload);
+  launchGameIfNeeded(target);
+  scheduleRepeatAlert(target, payload);
+  if (logger) {
+    if (result.skipped) {
+      logger.info(`${target.name} 开服提醒已跳过（未启用任何提醒方式）`, { targetId: target.id });
+    } else {
+      logger.info(
+        `${target.name} 开服提醒已执行：${result.executed.join('、') || '无'}`
+        + `${result.failed.length ? `；失败通道：${result.failed.map((item) => item.channel).join('、')}` : ''}`,
+        { targetId: target.id, notified: result.failed.length === 0 },
+      );
+    }
+  }
+  broadcastState();
+}
+
+// ---------------------------- 监控开关 ----------------------------
+
+function startMonitoring(targetIds) {
+  if (!runtime.cfg) return;
+  if (Array.isArray(targetIds) && targetIds.length > 0) {
+    for (const target of runtime.cfg.targets) {
+      target.monitoring = targetIds.includes(target.id);
+    }
+    persistConfig();
+  }
+
+  const targets = activeTargets();
+  if (targets.length === 0) {
+    if (logger) logger.warn('没有可监控的目标，请先在区服管理里添加并勾选区服');
+    return;
+  }
+
+  runtime.monitoring = true;
+  runtime.startedAt = Date.now();
+  runtime.baselineCheckedAt = 0;
+  for (const target of targets) ensureMachine(target);
+
+  scheduler.start(targets);
+  if (logger) logger.info(`开始监控：${targets.map((item) => item.name).join('、')}`);
+  broadcastState();
+}
+
+function stopMonitoring() {
+  runtime.monitoring = false;
+  runtime.startedAt = 0;
+  if (scheduler) scheduler.stop();
+  if (logger) logger.info('已停止监控');
+  broadcastState();
+}
+
+function persistConfig() {
+  try {
+    config.saveSettings(runtime.cfg);
+  } catch (err) {
+    if (logger) logger.error(`保存配置失败：${err.message}`);
+  }
+  applyAutoStart();
+}
+
+/** 应用开机自启设置（用 Electron 内置能力写 HKCU，无需管理员权限） */
+function applyAutoStart() {
+  if (smokeBypass) return; // 冒烟测试不碰注册表
+  try {
+    const enabled = getSettings().autoStart === true;
+    const current = app.getLoginItemSettings();
+    if (current.openAtLogin !== enabled) {
+      app.setLoginItemSettings({ openAtLogin: enabled, path: process.execPath });
+      if (logger) logger.info(enabled ? '已开启开机自启' : '已关闭开机自启');
+    }
+  } catch (err) {
+    if (logger) logger.warn(`设置开机自启失败：${err.message}`);
+  }
+}
+
+/** 附带动作：按设置拉起游戏启动器（不做自动登录） */
+function launchGameIfNeeded(target) {
+  const notify = getSettings().notify || {};
+  if (notify.launchGame !== true) return;
+  const gamePath = String(notify.gamePath || '').trim();
+  if (!gamePath) {
+    if (logger) logger.warn('已勾选「开服后自动启动游戏」，但未填写游戏启动器路径，跳过');
+    return;
+  }
+  if (!fs.existsSync(gamePath)) {
+    if (logger) logger.warn(`游戏启动器路径不存在，跳过：${gamePath}`);
+    return;
+  }
+  try {
+    const child = spawn(gamePath, [], { detached: true, stdio: 'ignore' });
+    child.unref();
+    if (logger) logger.info(`${target.name} 已开服，正在启动游戏：${gamePath}`);
+  } catch (err) {
+    if (logger) logger.warn(`启动游戏失败：${err.message}`);
+  }
+}
+
+/** 可选：N 分钟后重复提醒一次（默认 0 = 不重复） */
+function scheduleRepeatAlert(target, payload) {
+  const minutes = Number(getSettings().repeatAlertMinutes) || 0;
+  if (minutes <= 0) return;
+  setTimeout(() => {
+    if (runtime.quitting) return;
+    // 若期间已转为维护中，则不再重复提醒
+    const machine = runtime.machines.get(target.id);
+    if (!machine || machine.state !== ServerState.ONLINE) return;
+    void notifier.alert(payload);
+    if (logger) logger.info(`${target.name} 重复提醒一次（间隔 ${minutes} 分钟）`);
+  }, minutes * 60 * 1000);
+}
+
+/** 维护时段外的长时间离线：升级为异常离线告警 */
+function checkAbnormalOffline(target, snapshot) {
+  const settings = getSettings();
+  const maintenance = settings.maintenance || {};
+  const thresholdMs = (Number(maintenance.abnormalOfflineMinutes) || 30) * 60 * 1000;
+
+  const offline = snapshot.state === ServerState.MAINTENANCE && snapshot.networkOk;
+  if (!offline) {
+    runtime.offlineSince.delete(target.id);
+    runtime.abnormalAlerted.delete(target.id);
+    return;
+  }
+
+  if (!runtime.offlineSince.has(target.id)) {
+    runtime.offlineSince.set(target.id, Date.now());
+  }
+  const since = runtime.offlineSince.get(target.id);
+
+  // 计划维护时段内的离线属正常，不告警
+  if (isMaintenanceNow(maintenance)) return;
+  if (Date.now() - since < thresholdMs) return;
+  if (runtime.abnormalAlerted.has(target.id)) return;
+
+  runtime.abnormalAlerted.add(target.id);
+  if (logger) {
+    logger.warn(
+      `${target.name} 在维护时段外已连续离线超过 ${Math.round(thresholdMs / 60000)} 分钟，`
+      + '可能是临时维护或服务异常，建议关注',
+    );
+  }
+}
+
+// ---------------------------- IPC ----------------------------
+
+function buildInitPayload() {
+  return {
+    settings: getSettings(),
+    targets: runtime.cfg ? runtime.cfg.targets : [],
+    servers: runtime.servers,
+    state: statePayload(),
+    logs: logger ? logger.recent() : [],
+    channels: enabledChannels(getSettings().notify || {}),
+  };
+}
+
+function registerIpc() {
+  ipcMain.handle('app:get-init', () => buildInitPayload());
+
+  ipcMain.handle('app:open-log-dir', async () => {
+    await shell.openPath(config.LOG_DIR);
+    return { ok: true };
+  });
+
+  ipcMain.handle('app:quit', () => {
+    runtime.quitting = true;
+    app.quit();
+    return { ok: true };
+  });
+
+  ipcMain.handle('monitor:start', (_event, payload) => {
+    startMonitoring(payload && payload.targetIds);
+    return { ok: true, state: statePayload() };
+  });
+
+  ipcMain.handle('monitor:stop', () => {
+    stopMonitoring();
+    return { ok: true, state: statePayload() };
+  });
+
+  ipcMain.handle('monitor:probe-once', async (_event, payload) => {
+    const target = findTarget(payload && payload.targetId);
+    if (!target) return { ok: false, error: '未找到该区服' };
+    const outcome = await runProbeFor(target);
+    handleOutcome(target, outcome);
+    return { ok: true, outcome, state: statePayload() };
+  });
+
+  ipcMain.handle('serverlist:verify', async () => {
+    if (logger) logger.info(`开始校验区服名单，共 ${runtime.servers.length} 条`);
+    const results = await serverlist.verifyAll(
+      runtime.servers,
+      getSettings(),
+      getSettings().maxConcurrent,
+    );
+    runtime.servers = serverlist.applyVerifyResults(runtime.servers, results);
+    const dead = results.filter((item) => item.checkResult !== 'ok');
+    if (logger) {
+      logger.info(
+        `名单校验完成：正常 ${results.length - dead.length} 条`
+        + `${dead.length ? `，疑似失效 ${dead.length} 条（${dead.map((item) => item.name).join('、')}）` : ''}`,
+      );
+    }
+    return { ok: true, results, servers: runtime.servers };
+  });
+
+  ipcMain.handle('serverlist:save', (_event, payload) => {
+    if (!payload || !Array.isArray(payload.servers)) return { ok: false, error: '数据格式不正确' };
+    runtime.servers = serverlist.saveServers(payload.servers);
+    if (logger) logger.info(`区服库已保存，共 ${runtime.servers.length} 条`);
+    return { ok: true, servers: runtime.servers };
+  });
+
+  ipcMain.handle('serverlist:import', async () => {
+    const result = await dialog.showOpenDialog(mainWindow, {
+      title: '导入区服名单',
+      filters: [{ name: 'JSON 文件', extensions: ['json'] }],
+      properties: ['openFile'],
+    });
+    if (result.canceled || result.filePaths.length === 0) return { ok: false, canceled: true };
+    try {
+      runtime.servers = serverlist.importServers(result.filePaths[0]);
+      if (logger) logger.info(`已导入区服名单，共 ${runtime.servers.length} 条`);
+      return { ok: true, servers: runtime.servers };
+    } catch (err) {
+      if (logger) logger.error(`导入区服名单失败：${err.message}`);
+      return { ok: false, error: err.message };
+    }
+  });
+
+  ipcMain.handle('serverlist:export', async () => {
+    const result = await dialog.showSaveDialog(mainWindow, {
+      title: '导出区服名单',
+      defaultPath: 'servers-export.json',
+      filters: [{ name: 'JSON 文件', extensions: ['json'] }],
+    });
+    if (result.canceled || !result.filePath) return { ok: false, canceled: true };
+    try {
+      serverlist.exportServers(runtime.servers, result.filePath);
+      if (logger) logger.info(`区服名单已导出到 ${result.filePath}`);
+      return { ok: true, filePath: result.filePath };
+    } catch (err) {
+      if (logger) logger.error(`导出区服名单失败：${err.message}`);
+      return { ok: false, error: err.message };
+    }
+  });
+
+  ipcMain.handle('settings:save', (_event, payload) => {
+    if (!payload) return { ok: false, error: '数据格式不正确' };
+    if (payload.settings && typeof payload.settings === 'object') {
+      runtime.cfg.settings = config.deepMergeDefaults(payload.settings, runtime.cfg.settings);
+    }
+    if (Array.isArray(payload.targets)) {
+      runtime.cfg.targets = payload.targets;
+      for (const target of runtime.cfg.targets) ensureMachine(target);
+    }
+    persistConfig();
+    if (logger) logger.info('设置已保存');
+    broadcastState();
+    return { ok: true, settings: runtime.cfg.settings, targets: runtime.cfg.targets };
+  });
+
+  ipcMain.handle('notify:toggle', (_event, payload) => {
+    if (!payload || typeof payload.channel !== 'string') return { ok: false, error: '数据格式不正确' };
+    runtime.cfg.settings.notify[payload.channel] = payload.enabled === true;
+    persistConfig();
+    const list = enabledChannels(runtime.cfg.settings.notify);
+    if (logger) {
+      logger.info(
+        `${list.length ? `提醒方式已更新：${list.join('、')}` : '提醒方式已全部关闭，开服时只会记录日志'}`,
+      );
+    }
+    broadcastState();
+    return { ok: true, channels: list };
+  });
+
+  ipcMain.handle('notify:list-voices', async () => {
+    const voices = await voice.listChineseVoices();
+    return { ok: true, voices };
+  });
+
+  ipcMain.handle('notify:test-voice', async (_event, payload) => {
+    const options = getSettings().voice || {};
+    const text = payload && payload.template ? payload.template : options.template;
+    const rendered = String(text || '')
+      .replace(/\{server\}/g, (payload && payload.server) || '蝶恋花')
+      .replace(/\{ping\}/g, String((payload && payload.ping) || 47));
+    const result = await voice.speakAndWait(rendered, {
+      voiceName: (payload && payload.voiceName) || options.voiceName,
+      rate: payload && payload.rate !== undefined ? payload.rate : options.rate,
+      volume: options.volume,
+    });
+    if (logger) {
+      logger.info(result.ok ? `语音试听完成：${rendered}` : `语音试听失败：${result.error}`);
+    }
+    return result;
+  });
+
+  ipcMain.handle('notify:preview-popup', (_event, payload) => {
+    const target = activeTargets()[0] || (runtime.cfg ? runtime.cfg.targets[0] : null);
+    popupManager.show({
+      targetId: target ? target.id : 'preview',
+      server: (target && target.name) || '示例区服',
+      ping: 47,
+      at: new Date().toISOString(),
+      preview: true,
+      sample: payload && payload.sample ? payload.sample : '',
+    });
+    if (logger) logger.info('已预览右下角弹窗（手动预览，不受勾选状态影响）');
+    return { ok: true };
+  });
+
+  // 右下角弹窗页面发来的消息
+  ipcMain.on('popup:pause-timer', (event) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    if (win) popupManager.pauseTimer(win);
+  });
+  ipcMain.on('popup:resume-timer', (event) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    if (win) popupManager.resumeTimer(win);
+  });
+  ipcMain.on('popup:activate', (event) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    if (win) popupManager.activate(win);
+    showMainWindow();
+  });
+  ipcMain.on('popup:close', (event) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    if (win && !win.isDestroyed()) win.destroy();
+  });
+}
+
+// ---------------------------- 生命周期 ----------------------------
+
+function createTray() {
+  tray = new Tray(loadIcon('idle'));
+  tray.setToolTip('剑网三 开服监控');
+  tray.setContextMenu(buildTrayMenu());
+  tray.on('double-click', () => showMainWindow());
+}
+
+function initServices() {
+  logger = new Logger();
+  logger.subscribe((record) => pushLog(record));
+
+  popupManager = new CornerPopupManager({
+    getSettings,
+    onActivate: () => showMainWindow(),
+    onLog: (level, text) => logger.write(level, text),
+  });
+
+  notifier = new Notifier({
+    getSettings,
+    voice,
+    popup: popupManager,
+    logger,
+    soundFile: SOUND_FILE,
+    onTopmostPopup: () => showMainWindow(),
+  });
+
+  scheduler = new Scheduler({
+    runProbe: (target) => runProbeFor(target),
+    onOutcome: (target, outcome) => handleOutcome(target, outcome),
+    getContext: (targetId) => {
+      const machine = runtime.machines.get(targetId);
+      return {
+        networkOk: runtime.networkOk,
+        serverState: machine ? machine.state : 'checking',
+        maintenanceActive: isMaintenanceNow(getSettings().maintenance),
+      };
+    },
+    getSettings,
+    onLog: (level, text) => logger.write(level, text),
+  });
+}
+
+function registerPowerEvents() {
+  powerMonitor.on('resume', () => {
+    if (logger) logger.info('系统从休眠中唤醒，重置防抖计数并立即补一次探测');
+    for (const machine of runtime.machines.values()) {
+      machine.onlineCount = 0;
+      machine.offlineCount = 0;
+    }
+    runtime.baselineCheckedAt = 0;
+    if (runtime.monitoring) {
+      scheduler.stop();
+      scheduler.start(activeTargets());
+    }
+  });
+}
+
+function bootstrap() {
+  runtime.cfg = config.loadSettings();
+  runtime.servers = config.loadServers();
+
+  initServices();
+  registerIpc();
+  createMainWindow();
+  createTray();
+  registerPowerEvents();
+
+  // 首次启动引导：目标已由 config.defaultTargets() 落盘，这里只记一条日志
+  if (logger) {
+    const names = runtime.cfg.targets.map((item) => `${item.region}-${item.name}`).join('、');
+    logger.info(`程序已启动，当前监控目标：${names || '（未设置）'}`);
+  }
+  broadcastState();
+}
+
+app.whenReady().then(bootstrap);
+
+app.on('second-instance', () => showMainWindow());
+
+app.on('window-all-closed', () => {
+  // 常驻托盘，不随窗口关闭退出（除非用户显式退出）
+  if (runtime.quitting) app.quit();
+});
+
+app.on('before-quit', () => {
+  runtime.quitting = true;
+  if (scheduler) scheduler.stop();
+  if (popupManager) popupManager.closeAll();
+  if (logger) logger.close();
+});

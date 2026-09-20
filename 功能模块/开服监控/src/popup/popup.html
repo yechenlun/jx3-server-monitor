@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'">
+  <title>开服提醒</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="card" id="card" title="点击查看主窗口">
+    <div class="head">
+      <span class="badge" id="badge">已开服</span>
+      <button class="close" id="btnClose" title="关闭">×</button>
+    </div>
+    <div class="server" id="serverName">—</div>
+    <div class="meta">
+      <span id="pingText">—</span>
+      <span id="timeText">—</span>
+    </div>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+# 依赖
+node_modules/
+
+# 运行时生成的用户数据（不进版本库）
+config/monitor.json
+config/monitor.json.bak
+config/servers.json
+日志/*.log
+日志/*.jsonl
+
+# 临时文件
+*.tmp
+*.bak

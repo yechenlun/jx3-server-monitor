@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+  <title>剑网三 开服监控</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app">
+
+    <!-- ===================== 顶部：监控目标与控制 ===================== -->
+    <header class="topbar">
+      <div class="field">
+        <label for="selRegion">大区</label>
+        <select id="selRegion"></select>
+      </div>
+      <div class="field">
+        <label for="selServer">区服</label>
+        <select id="selServer"></select>
+      </div>
+      <div class="target-ip" id="targetIp">—</div>
+      <div class="actions">
+        <button id="btnStart" class="primary">开始监控</button>
+        <button id="btnStop">停止</button>
+        <button id="btnProbeOnce">立即检测</button>
+      </div>
+    </header>
+
+    <!-- ===================== 视图一：运行 ===================== -->
+    <section id="view-run" class="view active">
+      <div class="status-card">
+        <div class="status-line">
+          <span class="status-dot" id="statusDot"></span>
+          <span class="status-text" id="statusText">未监控</span>
+        </div>
+        <div class="status-sub" id="statusSub">选择区服后点击「开始监控」</div>
+      </div>
+
+      <div class="metrics">
+        <div class="metric">
+          <span class="metric-label">登录网关延时</span>
+          <span class="metric-value" id="metricLatency">—</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">最近检测</span>
+          <span class="metric-value" id="metricLastCheck">—</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">连续在线 / 离线</span>
+          <span class="metric-value" id="metricStreak">—</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">监控时长</span>
+          <span class="metric-value" id="metricUptime">—</span>
+        </div>
+      </div>
+
+      <div class="log-panel">
+        <div class="log-head">
+          <span>事件日志</span>
+          <button id="btnClearLog" class="link">清空</button>
+        </div>
+        <ul id="logList" class="log-list"></ul>
+      </div>
+    </section>
+
+    <!-- ===================== 视图二：设置 ===================== -->
+    <section id="view-settings" class="view">
+      <fieldset>
+        <legend>探测参数</legend>
+        <label class="row">连接超时（毫秒）
+          <input type="number" id="setProbeTimeout" min="500" max="10000" step="100">
+        </label>
+        <label class="row">等待报文（毫秒）
+          <input type="number" id="setDataWait" min="200" max="5000" step="100">
+        </label>
+        <label class="row">并发上限
+          <input type="number" id="setMaxConcurrent" min="1" max="16">
+        </label>
+        <label class="check"><input type="checkbox" id="setStrictPacket"> 严格模式（要求报文长度恒为 44，仅排查误报时使用）</label>
+        <label class="check"><input type="checkbox" id="setDriftAlert"> 报文长度偏离基线时告警</label>
+        <label class="row">网络基准地址
+          <input type="text" id="setBaselineHost">
+        </label>
+        <label class="row">网络基准端口
+          <input type="number" id="setBaselinePort" min="1" max="65535">
+        </label>
+      </fieldset>
+
+      <fieldset>
+        <legend>探测节奏</legend>
+        <label class="row">维护时段内（毫秒）
+          <input type="number" id="setIntervalMaintenance" min="1000" max="60000" step="500">
+        </label>
+        <label class="row">维护时段外（毫秒）
+          <input type="number" id="setIntervalIdle" min="1000" max="60000" step="500">
+        </label>
+        <label class="row">已开服保活（毫秒，0 表示关闭）
+          <input type="number" id="setIntervalOnline" min="0" max="300000" step="1000">
+        </label>
+        <label class="row">网络异常重试（毫秒）
+          <input type="number" id="setIntervalNetError" min="5000" max="60000" step="1000">
+        </label>
+      </fieldset>
+
+      <fieldset>
+        <legend>提醒方式（勾选才执行）</legend>
+
+        <label class="check"><input type="checkbox" id="ntSound"> 提示音</label>
+
+        <label class="check"><input type="checkbox" id="ntVoice"> 中文语音</label>
+        <div class="indent">
+          <label class="row">播报文本
+            <input type="text" id="setVoiceTemplate">
+          </label>
+          <label class="row">发音人
+            <select id="selVoice"></select>
+          </label>
+          <label class="row">语速
+            <input type="range" id="setVoiceRate" min="-10" max="10" step="1">
+            <span class="range-value" id="voiceRateText">0</span>
+          </label>
+          <button id="btnTestVoice">试听</button>
+        </div>
+
+        <label class="check"><input type="checkbox" id="ntCornerPopup"> 右下角弹窗</label>
+        <div class="indent">
+          <label class="row">停留时长（毫秒）
+            <input type="number" id="setPopupDuration" min="3000" max="30000" step="500">
+          </label>
+          <label class="row">最大堆叠数
+            <input type="number" id="setPopupStack" min="1" max="8">
+          </label>
+          <button id="btnPreviewPopup">预览弹窗</button>
+        </div>
+
+        <label class="check"><input type="checkbox" id="ntTopmost"> 窗口置顶弹窗</label>
+
+        <label class="row">重复提醒间隔（分钟，0 表示不重复）
+          <input type="number" id="setRepeatAlert" min="0" max="60">
+        </label>
+
+        <label class="check"><input type="checkbox" id="ntLaunchGame"> 开服后自动启动游戏（不做自动登录）</label>
+        <label class="row">游戏启动器路径
+          <input type="text" id="setGamePath">
+        </label>
+
+        <p class="hint" id="channelHint"></p>
+      </fieldset>
+
+      <fieldset>
+        <legend>维护时段</legend>
+        <label class="check"><input type="checkbox" id="setMaintEnabled"> 启用维护时段</label>
+        <div class="indent">
+          <div class="row">维护日
+            <div class="weekdays" id="maintDays"></div>
+          </div>
+          <label class="row">开始
+            <input type="time" id="setMaintStart">
+          </label>
+          <label class="row">结束
+            <input type="time" id="setMaintEnd">
+          </label>
+          <label class="row">时段外离线多久升级为异常告警（分钟）
+            <input type="number" id="setMaintAbnormal" min="5" max="240">
+          </label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>通用</legend>
+        <label class="check"><input type="checkbox" id="setCloseToTray"> 关闭按钮最小化到托盘</label>
+        <label class="check"><input type="checkbox" id="setAutoStart"> 开机自动启动</label>
+      </fieldset>
+
+      <div class="panel-actions">
+        <button id="btnSaveSettings" class="primary">保存设置</button>
+        <button id="btnOpenLogDir">打开日志目录</button>
+        <span class="save-hint" id="saveHint"></span>
+      </div>
+    </section>
+
+    <!-- ===================== 视图三：区服管理 ===================== -->
+    <section id="view-servers" class="view">
+      <div class="panel-actions">
+        <button id="btnVerifyServers" class="primary">一键名单校验</button>
+        <button id="btnImportServers">导入 JSON</button>
+        <button id="btnExportServers">导出 JSON</button>
+        <span class="save-hint" id="verifyHint"></span>
+      </div>
+      <div class="table-wrap">
+        <table class="server-table">
+          <thead>
+            <tr>
+              <th>监控</th><th>大区</th><th>区服</th><th>IP</th><th>端口</th><th>校验</th><th>延时</th>
+            </tr>
+          </thead>
+          <tbody id="serverRows"></tbody>
+        </table>
+      </div>
+      <p class="hint">勾选「监控」可同时监控多个区服（建议不超过 8 个）。校验结果显示「不通 / 超时」的条目可能已合并或迁移。</p>
+    </section>
+
+    <!-- ===================== 底部 ===================== -->
+    <footer class="footer">
+      <div class="tabs">
+        <button class="tab active" data-view="run">运行</button>
+        <button class="tab" data-view="settings">设置</button>
+        <button class="tab" data-view="servers">区服管理</button>
+      </div>
+      <div class="footer-info">
+        <span id="intervalInfo">轮询 —</span>
+        <span id="channelInfo">提醒 —</span>
+      </div>
+    </footer>
+
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>

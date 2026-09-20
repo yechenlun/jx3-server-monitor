@@ -1,0 +1,19 @@
+{
+  "name": "jx3-server-monitor",
+  "version": "0.0.0",
+  "private": true,
+  "description": "剑网三开服监控 —— 周期探测区服登录网关端口，开服时按勾选的提醒方式通知（Demo 源码，未打包）",
+  "main": "src/main/index.js",
+  "scripts": {
+    "start": "electron .",
+    "check": "node scripts/check.js",
+    "test": "node --test",
+    "smoke": "node scripts/smoke.js",
+    "assets": "powershell -ExecutionPolicy Bypass -File scripts/gen-assets.ps1",
+    "pack": "node scripts/build.js"
+  },
+  "devDependencies": {
+    "electron": "^44.2.0",
+    "electron-packager": "^17.1.2"
+  }
+}
