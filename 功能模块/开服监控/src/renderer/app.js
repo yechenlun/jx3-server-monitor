@@ -958,17 +958,17 @@ function createMockApi() {
         if (wasOffline) {
           emitLog('state', `蝶恋花 已开服（登录网关延时 ${latency} 毫秒）`);
           triggerAlert();
-          // 与桌面程序保持一致：全部目标开服后自动停止监控
-          if (settings.stopOnOnline === true) {
-            monitoring = false;
-            autoStopped = true;
-            startedAt = 0;
-            if (timer) {
-              clearTimeout(timer);
-              timer = null;
-            }
-            emitLog('info', '全部监控区服均已开服（蝶恋花），监控已自动停止');
+        }
+        // 与桌面程序一致：开服即停止，不依赖是否从「维护中」恢复过来
+        if (settings.stopOnOnline === true) {
+          monitoring = false;
+          autoStopped = true;
+          startedAt = 0;
+          if (timer) {
+            clearTimeout(timer);
+            timer = null;
           }
+          emitLog('info', '全部监控区服均已开服（蝶恋花），监控已自动停止');
         }
       }
     }

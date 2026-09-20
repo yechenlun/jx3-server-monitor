@@ -401,7 +401,6 @@ function handleOutcome(target, outcome) {
       notified: false,
     });
     void dispatchOpenAlert(target, snapshot);
-    maybeAutoStop();
   }
   if (events.includes(StateEvent.CLOSED)) {
     logger.state(`${target.name} 转为维护中`, { targetId: target.id, state: 'maintenance' });
@@ -415,6 +414,12 @@ function handleOutcome(target, outcome) {
       { targetId: target.id, result: outcome.result, latencyMs: outcome.latencyMs },
     );
   }
+
+  // 「开服即停止」必须在这里判定，而不是只挂在 OPENED 事件上：
+  // 程序启动时服务器若已经开着，状态是「检测中 → 已开服」直接跳过去的，
+  // 不会产生 OPENED（那只表示「维护中 → 已开服」），只在 OPENED 里判定会漏掉
+  // 这种最常见的场景——表现为探测已停但界面仍显示「监控中」。
+  maybeAutoStop();
 
   broadcastState();
 }
