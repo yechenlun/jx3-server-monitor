@@ -39,9 +39,10 @@
   box-sizing: border-box;
 }
 
+/* 窗口为 frame:false + transparent，圆角与描边由 #app 自绘（对齐启动器） */
 html, body {
   height: 100%;
-  background: var(--bg);
+  background: transparent;
   color: var(--text);
   font-family: "Microsoft YaHei UI", "Microsoft YaHei", "微软雅黑", system-ui, sans-serif;
   font-size: 13px;
@@ -52,6 +53,79 @@ html, body {
   display: flex;
   flex-direction: column;
   height: 100%;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+/* ------------------------- 自绘标题栏 ------------------------- */
+
+.titlebar {
+  flex: 0 0 58px;
+  height: 58px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 18px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border-soft);
+  -webkit-app-region: drag;   /* 整条标题栏用于拖动窗口 */
+  user-select: none;
+}
+
+.titlebar-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.titlebar-logo {
+  width: 30px;
+  height: 30px;
+  flex: 0 0 auto;
+}
+
+.titlebar-text {
+  min-width: 0;
+}
+
+.titlebar-title {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.titlebar-sub {
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.titlebar-buttons {
+  display: flex;
+  gap: 4px;
+  flex: 0 0 auto;
+  -webkit-app-region: no-drag;   /* 按钮区不可拖动 */
+}
+
+.win-btn {
+  width: 36px;
+  height: 32px;
+  padding: 0;
+  font-size: 14px;
+  line-height: 1;
+  color: var(--text);
+  background: var(--panel-2);
+  border-radius: var(--radius-ctrl);
+}
+
+.win-btn:hover:not(:disabled) {
+  background: var(--hover);
 }
 
 /* ------------------------- 顶部 ------------------------- */
@@ -579,8 +653,11 @@ input[type="range"] {
 
 body.preview-mode {
   overflow: auto;
+  background: var(--bg);   /* 浏览器里没有透明窗口，需要自己铺底 */
 }
 
 body.preview-mode #app {
   min-width: 620px;
+  border: none;            /* 预览时不模拟窗口描边，保持与桌面程序内容区一致 */
+  border-radius: 0;
 }

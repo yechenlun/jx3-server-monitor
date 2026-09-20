@@ -258,7 +258,10 @@ function createMainWindow() {
     minWidth: 520,
     minHeight: 520,
     title: '剑网三 开服监控',
-    backgroundColor: '#14161C',
+    // 无系统边框 + 透明底，由页面自绘 14px 圆角与标题栏（对齐 DSH 启动器）
+    frame: false,
+    transparent: true,
+    backgroundColor: '#00000000',
     show: false,
     webPreferences: {
       preload: path.join(__dirname, '..', 'preload', 'preload.js'),
@@ -593,6 +596,18 @@ function registerIpc() {
   ipcMain.handle('app:quit', () => {
     runtime.quitting = true;
     app.quit();
+    return { ok: true };
+  });
+
+  // 自绘标题栏的窗口控制（窗口是 frame:false，没有系统按钮）
+  ipcMain.handle('window:minimize', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.minimize();
+    return { ok: true };
+  });
+
+  ipcMain.handle('window:close', () => {
+    // 用 close() 而非 destroy()，以便触发「关闭按钮最小化到托盘」的设置
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.close();
     return { ok: true };
   });
 

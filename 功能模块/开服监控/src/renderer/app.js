@@ -122,6 +122,13 @@ function applyState(payload) {
   $('statusDot').style.background = style.color;
   $('statusText').style.color = style.color;
   $('statusText').textContent = style.text;
+
+  // 标题栏：图标与副标题跟随状态（对齐启动器的「图标 + 标题 + 副标题」结构）
+  const titleLogo = $('titlebarLogo');
+  if (titleLogo) titleLogo.src = `../../assets/icon-${displayKey}.png`;
+  const titleSub = $('titlebarSub');
+  if (titleSub) titleSub.textContent = style.text;
+
   if (payload.autoStopped) {
     $('statusSub').textContent = '监控已完成：已开服并自动停止（再次点击「开始监控」可重新开始）';
   } else if (payload.monitoring && payload.maintenanceActive) {
@@ -504,6 +511,14 @@ function bindEvents() {
     } finally {
       $('btnProbeOnce').disabled = false;
     }
+  });
+
+  // 自绘标题栏的窗口控制按钮
+  $('btnMinimize').addEventListener('click', () => {
+    api.invoke('window:minimize').catch(() => {});
+  });
+  $('btnClose').addEventListener('click', () => {
+    api.invoke('window:close').catch(() => {});
   });
 
   $('btnClearLog').addEventListener('click', () => {
@@ -1063,6 +1078,11 @@ function createMockApi() {
 
       case 'serverlist:save':
         return { ok: true, servers };
+
+      case 'window:minimize':
+      case 'window:close':
+        emitLog('info', '窗口控制按钮只在桌面程序中生效（浏览器预览没有独立窗口）');
+        return { ok: false, error: '浏览器预览模式不支持窗口控制' };
 
       case 'serverlist:import':
       case 'serverlist:export':

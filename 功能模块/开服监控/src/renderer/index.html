@@ -10,6 +10,21 @@
 <body>
   <div id="app">
 
+    <!-- ===================== 自绘标题栏（无系统边框，对齐 DSH 启动器） ===================== -->
+    <header class="titlebar">
+      <div class="titlebar-left">
+        <img class="titlebar-logo" id="titlebarLogo" src="../../assets/icon-idle.png" alt="">
+        <div class="titlebar-text">
+          <div class="titlebar-title">剑网三 开服监控</div>
+          <div class="titlebar-sub" id="titlebarSub">正在准备…</div>
+        </div>
+      </div>
+      <div class="titlebar-buttons">
+        <button class="win-btn" id="btnMinimize" title="最小化">—</button>
+        <button class="win-btn" id="btnClose" title="关闭">✕</button>
+      </div>
+    </header>
+
     <!-- ===================== 顶部：监控目标与控制 ===================== -->
     <header class="topbar">
       <div class="field">

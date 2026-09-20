@@ -21,6 +21,8 @@ const INVOKE_CHANNELS = [
   'notify:list-voices',
   'notify:test-voice',
   'notify:preview-popup',
+  'window:minimize',
+  'window:close',
 ];
 
 function subscribe(channel, callback) {
