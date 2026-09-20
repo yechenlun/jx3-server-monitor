@@ -469,16 +469,16 @@ input[type="range"] {
   background: transparent;
 }
 
-/* ------------------------- 浏览器预览模式提示条 ------------------------- */
+/* ------------------------- 预览模式的低调标记 ------------------------- */
 
-.preview-bar {
-  padding: 6px 12px;
-  background: #3a2f14;
-  border-bottom: 1px solid #6b551f;
+.preview-tag {
   color: #e0b64b;
-  font-size: 11px;
-  line-height: 1.6;
-  text-align: center;
+  border: 1px solid #6b551f;
+  border-radius: 3px;
+  padding: 0 5px;
+  font-size: 10px;
+  line-height: 1.5;
+  cursor: help;
 }
 
 /* ------------------------- 预览模式下的模拟弹窗 ------------------------- */
@@ -537,4 +537,17 @@ input[type="range"] {
   color: var(--muted);
   display: flex;
   justify-content: space-between;
+}
+
+/* ------------------------- 预览模式：保持与桌面程序一致的版式 -------------------------
+   桌面程序默认窗口宽度 620px，版式即以 620px 为基准。
+   浏览器预览时容器若更窄，用横向滚动而不是把布局压成另一副样子，
+   以保证「预览所见 = 桌面程序所见」。 */
+
+body.preview-mode {
+  overflow: auto;
+}
+
+body.preview-mode #app {
+  min-width: 620px;
 }

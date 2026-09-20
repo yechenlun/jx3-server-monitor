@@ -22,8 +22,17 @@ const MIME = {
 
 const server = http.createServer((request, response) => {
   const rawPath = decodeURIComponent(String(request.url || '/').split('?')[0]);
-  const relative = rawPath === '/' ? '/src/renderer/index.html' : rawPath;
-  const full = path.resolve(ROOT, `.${relative}`);
+
+  // 根路径必须 302 跳到真实文件位置，不能直接把 index.html 的内容当根返回：
+  // 否则页面里的相对路径（style.css / app.js）会被解析到站点根目录并 404，
+  // 表现为「有 HTML 但没有样式和脚本」。
+  if (rawPath === '/' || rawPath === '/index.html') {
+    response.writeHead(302, { Location: '/src/renderer/index.html' });
+    response.end();
+    return;
+  }
+
+  const full = path.resolve(ROOT, `.${rawPath}`);
 
   // 防目录穿越
   if (!full.startsWith(ROOT)) {

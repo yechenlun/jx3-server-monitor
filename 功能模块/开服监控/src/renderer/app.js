@@ -712,12 +712,18 @@ const PREVIEW_SETTINGS = {
 const PREVIEW_STATE_TEXT = { checking: '检测中', online: '已开服', maintenance: '维护中' };
 
 function mountPreviewBanner() {
-  const bar = document.createElement('div');
-  bar.className = 'preview-bar';
-  bar.textContent = '浏览器预览模式（模拟数据）：界面与交互均可点击查看，但探测结果是模拟值，'
-    + '弹窗为页面内模拟。真实探测请运行 npm start 启动桌面程序。';
-  const root = document.getElementById('app');
-  root.insertBefore(bar, root.firstChild);
+  // 刻意不插入顶部横幅：横幅会改变布局，使预览效果与真实程序界面不一致。
+  // 改为在底部状态栏加一个低调标记，既如实标注数据来源，又不影响版式。
+  // 同时给 body 打标记：预览时容器若比桌面窗口更窄，宁可横向滚动也不改变版式。
+  document.body.classList.add('preview-mode');
+
+  const info = document.querySelector('.footer-info');
+  if (!info) return;
+  const tag = document.createElement('span');
+  tag.className = 'preview-tag';
+  tag.textContent = '预览模式（模拟数据）';
+  tag.title = '探测结果为模拟值；真实探测请运行 npm start 启动桌面程序';
+  info.appendChild(tag);
 }
 
 function createMockApi() {
