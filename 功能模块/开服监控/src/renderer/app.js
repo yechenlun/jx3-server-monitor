@@ -141,13 +141,18 @@ function applyState(payload) {
   const titleSub = $('titlebarSub');
   if (titleSub) titleSub.textContent = style.text;
 
+  // 状态说明与状态同处一行，过长时以省略号收尾，完整内容挂到 title 上供悬停查看
+  let subText;
   if (payload.autoStopped) {
-    $('statusSub').textContent = '监控已完成：已开服并自动停止（再次点击「开始监控」可重新开始）';
+    subText = '监控已完成：已开服并自动停止（再次点击「开始监控」可重新开始）';
   } else if (payload.monitoring && payload.maintenanceActive) {
-    $('statusSub').textContent = `${style.sub}（当前处于维护时段）`;
+    subText = `${style.sub}（当前处于维护时段）`;
   } else {
-    $('statusSub').textContent = style.sub;
+    subText = style.sub;
   }
+  const statusSub = $('statusSub');
+  statusSub.textContent = subText;
+  statusSub.title = subText;
 
   $('metricLatency').textContent = snapshot && snapshot.lastLatencyMs ? `${snapshot.lastLatencyMs} ms` : '—';
   $('metricLastCheck').textContent = snapshot && snapshot.lastCheckAt ? formatClock(snapshot.lastCheckAt) : '—';
@@ -654,7 +659,10 @@ function resolveSkin(skin) {
   if (skin === 'system') {
     return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   }
-  return skin === 'light' ? 'light' : 'dark';
+  // 早先这里写死成 `skin === 'light' ? 'light' : 'dark'`，
+  // 导致新增的配色全被解析成深色 —— 表现出来就是「只有黑白两种」。
+  // 正确做法：只要在 SKINS 清单里登记过就直接采用。
+  return SKINS.some((item) => item.id === skin) ? skin : 'dark';
 }
 
 /** 应用皮肤：只切 html 上的 data-skin，具体配色全部由 CSS 变量决定 */

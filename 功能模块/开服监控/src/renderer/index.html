@@ -55,15 +55,15 @@
 
     <!-- ===================== 视图一：运行 ===================== -->
     <section id="view-run" class="view active">
-      <div class="status-card">
-        <div class="status-line">
-          <span class="status-dot" id="statusDot"></span>
-          <span class="status-text" id="statusText">未监控</span>
-        </div>
-        <div class="status-sub" id="statusSub">选择区服后点击「开始监控」</div>
-      </div>
-
+      <!-- 状态与指标同列等高：状态作为列表的第一行，不再是独立的大卡片 -->
       <div class="metrics">
+        <div class="metric metric-status">
+          <span class="metric-label status-label">
+            <span class="status-dot" id="statusDot"></span>
+            <span class="status-text" id="statusText">未监控</span>
+          </span>
+          <span class="metric-value status-sub" id="statusSub">选择区服后点击「开始监控」</span>
+        </div>
         <div class="metric">
           <span class="metric-label">登录网关延时</span>
           <span class="metric-value" id="metricLatency">—</span>

@@ -486,50 +486,15 @@ button.link:hover {
   display: block;
 }
 
-/* ------------------------- 状态卡 ------------------------- */
+/* ------------------------- 状态与指标（同列等高） ------------------------- */
 
-.status-card {
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-card);
-  padding: 18px;
-  text-align: center;
-  margin-bottom: 12px;
-}
-
-.status-line {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-}
-
-.status-dot {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: var(--idle);
-  flex: 0 0 auto;
-}
-
-.status-text {
-  font-size: 26px;
-  font-weight: 600;
-  color: var(--idle);
-}
-
-.status-sub {
-  margin-top: 6px;
-  font-size: 12px;
-  color: var(--muted);
-}
-
-/* ------------------------- 指标 ------------------------- */
+/* 状态与四个指标共用同一列、同一行样式，行高完全一致；
+   状态行高度不再单独放大，只把状态文字略微加粗突出。 */
 
 .metrics {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 8px;
+  grid-template-columns: 1fr;
+  gap: 6px;
   margin-bottom: 12px;
 }
 
@@ -542,6 +507,8 @@ button.link:hover {
   justify-content: space-between;
   align-items: baseline;
   gap: 8px;
+  min-height: 38px;
+  box-sizing: border-box;
 }
 
 .metric-label {
@@ -552,6 +519,46 @@ button.link:hover {
 .metric-value {
   font-size: 13px;
   font-weight: 600;
+}
+
+/* 状态行：作为指标列的第一行，左侧是状态点 + 状态文字，右侧是状态说明 */
+
+.metric-status {
+  border-left: 3px solid var(--accent);
+}
+
+.status-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.status-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--idle);
+  flex: 0 0 auto;
+}
+
+.status-text {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--idle);
+  white-space: nowrap;
+  line-height: 1.2;
+}
+
+.status-sub {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--muted);
+  text-align: right;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* ------------------------- 日志 ------------------------- */
