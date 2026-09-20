@@ -24,7 +24,13 @@ const SOUND_FILE = path.join(ASSETS_DIR, 'alert.wav');
 // 把 Electron 的用户数据目录固定到程序目录内。
 // 默认会落在 C 盘的 %APPDATA%\<应用名>，违反「所有文件只写 D 盘」的存储规则；
 // 必须在 app ready 之前设置才生效。
-app.setPath('userData', path.join(APP_ROOT, 'config', 'user-data'));
+//
+// 例外：命令行已显式指定 --user-data-dir（冒烟测试等需要与运行实例隔离的场景）时
+// 不覆盖，否则测试实例会与用户正在运行的实例争抢同一个缓存目录。
+const hasExplicitUserDataDir = process.argv.some((arg) => arg.startsWith('--user-data-dir'));
+if (!hasExplicitUserDataDir) {
+  app.setPath('userData', path.join(APP_ROOT, 'config', 'user-data'));
+}
 
 // 托盘图标五态
 const ICON_FILES = {
