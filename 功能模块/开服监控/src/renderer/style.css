@@ -553,8 +553,8 @@ button.link:hover {
 .metric-status {
   border-left: 3px solid var(--accent);
   min-width: 0;              /* 长文本不得把整列撑开 */
-  flex-direction: column;    /* 状态在上、说明在下：横向在 292px 内放不下长说明 */
-  align-items: stretch;
+  flex-direction: column;
+  align-items: center;       /* 三行内容整体水平居中 */
   justify-content: center;   /* 整块在跨满的高度里垂直居中 */
   gap: 4px;
 }
@@ -564,7 +564,17 @@ button.link:hover {
   align-items: center;
   gap: 8px;
   min-width: 0;
-  align-self: flex-start;
+}
+
+/* 状态块第二行：当前监控（或选中）的区服名 */
+.status-server {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .status-dot {
@@ -587,7 +597,7 @@ button.link:hover {
   font-size: 15px;
   font-weight: 400;
   color: var(--muted);
-  text-align: left;          /* 换行后与状态文字左对齐，读起来像副标题 */
+  text-align: center;        /* 与状态、区服名一起居中 */
   min-width: 0;
   /* 本元素同时带 .metric-value（那里为数值设了 nowrap），必须显式改回可换行 */
   white-space: normal;

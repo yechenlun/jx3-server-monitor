@@ -7,7 +7,7 @@ let api = window.monitorApi;
 
 // 状态展示配置（颜色与设计文档 §2.5 一致）
 const STATUS_STYLE = {
-  idle: { color: '#8A8A8A', text: '未监控', sub: '选择区服后点击「开始监控」' },
+  idle: { color: '#8A8A8A', text: '未监控', sub: '「开始监控」' },
   checking: { color: '#3B7DD8', text: '检测中', sub: '正在进行探测，等待连续结果' },
   maintenance: { color: '#D9822B', text: '维护中', sub: '登录网关无响应，服务器尚未开放' },
   online: { color: '#2E9E5B', text: '已开服', sub: '登录网关已开放' },
@@ -138,6 +138,10 @@ function applyState(payload) {
   // 标题栏：图标固定使用程序图标（随皮肤主色着色），副标题跟随监控状态
   const titleSub = $('titlebarSub');
   if (titleSub) titleSub.textContent = style.text;
+
+  // 状态块第二行：当前监控（或选中）的区服名，随下拉切换即时更新
+  const statusServer = $('statusServer');
+  if (statusServer) statusServer.textContent = primary ? primary.name : '未选择区服';
 
   // 状态说明与状态同处一行，过长时以省略号收尾，完整内容挂到 title 上供悬停查看
   let subText;
