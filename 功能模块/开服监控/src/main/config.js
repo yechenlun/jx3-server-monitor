@@ -52,7 +52,8 @@ const DEFAULT_SETTINGS = {
       engine: 'auto',
       language: 'zh-CN',
       voiceName: '',
-      template: '{server} 已开服，登录网关延时 {ping} 毫秒',
+      // 播报文本只播报状态本身；需要更多信息可在「设置 → 提醒方式」里补充占位符
+      template: '已开服',
       rate: 0,
       volume: 100,
     },
@@ -65,6 +66,8 @@ const DEFAULT_SETTINGS = {
     },
     repeatAlertMinutes: 0,
     autoStart: false,
+    // 保留字段以兼容既有配置文件，程序已不再读取它：
+    // 标题栏「—」固定最小化到托盘，「✕」固定直接退出程序（见 index.js 的窗口控制）
     closeToTray: true,
   },
   targets: [],
@@ -162,6 +165,22 @@ function writeJson(file, data) {
   fs.writeFileSync(file, `${JSON.stringify(data, null, 2)}\n`, 'utf8');
 }
 
+// 历史默认值清单：仅当用户配置里仍是这些旧默认值时，才跟随新默认值升级；
+// 用户自己改过的文案一律不动（全局规则 §6.3：用户已保存的配置优先）。
+const LEGACY_VOICE_TEMPLATES = ['{server} 已开服，登录网关延时 {ping} 毫秒'];
+
+/** 默认值升级迁移：返回是否发生了改动（用于决定是否落盘） */
+function migrateSettings(merged, raw) {
+  const rawTemplate = raw && raw.settings && raw.settings.voice
+    ? raw.settings.voice.template
+    : undefined;
+  if (LEGACY_VOICE_TEMPLATES.includes(rawTemplate)) {
+    merged.settings.voice.template = DEFAULT_SETTINGS.settings.voice.template;
+    return true;
+  }
+  return false;
+}
+
 /** 读取设置（自动补齐默认值并落盘） */
 function loadSettings() {
   ensureDirs();
@@ -170,7 +189,8 @@ function loadSettings() {
   if (!Array.isArray(merged.targets) || merged.targets.length === 0) {
     merged.targets = defaultTargets();
   }
-  if (!raw) writeJson(SETTINGS_FILE, merged);
+  const migrated = migrateSettings(merged, raw);
+  if (!raw || migrated) writeJson(SETTINGS_FILE, merged);
   return merged;
 }
 

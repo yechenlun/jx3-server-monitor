@@ -431,16 +431,7 @@ select:focus, input:focus {
   background: var(--panel-2);
 }
 
-.target-ip {
-  flex: 1 1 140px;
-  min-width: 120px;
-  font-size: 12px;
-  color: var(--muted);
-  padding-bottom: 6px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+/* 顶栏不再显示 IP 段：目标地址改由「区服管理」页查看 */
 
 .actions {
   display: flex;

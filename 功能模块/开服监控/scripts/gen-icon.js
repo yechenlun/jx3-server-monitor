@@ -6,7 +6,7 @@
 //   assets/app-icon.png    256×256  蓝色圆角方底 + 白色符号，用作窗口图标与任务栏图标
 //   assets/app-icon.ico    多尺寸   Windows 图标（16/32/48/64/128/256），供 exe 与任务栏使用
 //   assets/logo-mask.png   256×256  纯白符号 + 透明底，供标题栏用 CSS mask 随皮肤着色
-//   assets/tray-*.png      32×32    五个状态色的符号 + 透明底，供系统托盘显示监控状态
+//   assets/tray-*.png      32×32    两态符号（未监控红 / 监控中绿）+ 透明底，供系统托盘显示监控状态
 //
 // 用法：node scripts/gen-icon.js
 
@@ -24,13 +24,10 @@ const BAR = { x1: 0.5, y1: 0.125, x2: 0.5, y2: 0.42, half: 0.055 };   // 顶部�
 const CARD_RADIUS = 0.22;                                            // 圆角方底的圆角半径
 const SUPERSAMPLE = 4;                                               // 每个方向 4 倍超采样，用于抗锯齿
 
-// 状态色与当前界面配色保持一致
-const STATE_COLORS = {
-  idle: '#8a8a8a',        // 未监控
-  checking: '#3b7dd8',    // 检测中
-  maintenance: '#d9822b', // 维护中
-  online: '#2e9e5b',      // 已开服
-  netError: '#c0392b',    // 本机网络异常
+// 托盘图标两态：未监控＝红色，监控中＝绿色（与界面语义色一致）
+const TRAY_COLORS = {
+  stopped: '#e5484d',     // 未监控
+  monitoring: '#2fbf71',  // 监控中
 };
 
 const BRAND_COLOR = '#3b5bff'; // 与启动器主色一致，用作任务栏图标底色
@@ -255,7 +252,7 @@ write(
 );
 
 // 托盘图标：状态色符号 + 透明底，保持「同一个图形、不同状态色」
-for (const [state, hex] of Object.entries(STATE_COLORS)) {
+for (const [state, hex] of Object.entries(TRAY_COLORS)) {
   const rgb = hexToRgb(hex);
   write(
     `tray-${state}.png`,

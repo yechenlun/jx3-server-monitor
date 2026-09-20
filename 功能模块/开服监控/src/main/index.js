@@ -32,14 +32,11 @@ if (!hasExplicitUserDataDir) {
   app.setPath('userData', path.join(APP_ROOT, 'config', 'user-data'));
 }
 
-// 托盘图标五态：与任务栏图标使用同一个图形（电源符号），只用颜色区分状态。
-// 图形由 scripts/gen-icon.js 生成。
+// 托盘图标两态：与任务栏图标使用同一个图形（电源符号），只用颜色区分状态。
+// 未监控＝红色，监控中＝绿色；图形由 scripts/gen-icon.js 生成。
 const ICON_FILES = {
-  idle: 'tray-idle.png',
-  checking: 'tray-checking.png',
-  maintenance: 'tray-maintenance.png',
-  online: 'tray-online.png',
-  netError: 'tray-netError.png',
+  stopped: 'tray-stopped.png',
+  monitoring: 'tray-monitoring.png',
 };
 
 // 窗口与任务栏图标：标题栏、托盘、任务栏三处使用同一枚图标，避免多处图形不一致
@@ -112,6 +109,9 @@ function ensureMachine(target) {
       onlineStreak: settings.onlineStreak,
       offlineStreak: settings.offlineStreak,
     });
+    // 本段「已开服」是否已提醒过（见 maybeDispatchOpenAlert）：
+    // 标记放在状态机实例上，离开「已开服」后自动复位，可再次提醒。
+    machine.alerted = false;
     runtime.machines.set(target.id, machine);
   }
   return machine;
@@ -249,16 +249,8 @@ function buildTrayMenu() {
 
 function updateTray() {
   if (!tray) return;
-  const payload = statePayload();
-  const keyMap = {
-    idle: 'idle',
-    checking: 'checking',
-    maintenance: 'maintenance',
-    online: 'online',
-    netError: 'netError',
-  };
-  const key = runtime.monitoring ? (keyMap[payload.primaryState] || 'checking') : 'idle';
-  tray.setImage(loadIcon(key));
+  // 托盘图标只分两态：未监控显示红色，监控中显示绿色
+  tray.setImage(loadIcon(runtime.monitoring ? 'monitoring' : 'stopped'));
   tray.setToolTip(trayTooltip());
   tray.setContextMenu(buildTrayMenu());
 }
@@ -300,12 +292,10 @@ function createMainWindow() {
   mainWindow.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
   mainWindow.once('ready-to-show', () => mainWindow.show());
 
-  mainWindow.on('close', (event) => {
-    const closeToTray = getSettings().closeToTray !== false;
-    if (!runtime.quitting && closeToTray) {
-      event.preventDefault();
-      mainWindow.hide();
-    }
+  // 关闭即退出：与标题栏「✕」行为一致（Alt+F4 也走这里），
+  // 不再拦截为「最小化到托盘」——需要最小化到托盘请用标题栏的「—」按钮。
+  mainWindow.on('close', () => {
+    runtime.quitting = true;
   });
 
   mainWindow.on('closed', () => {
@@ -419,15 +409,8 @@ function handleOutcome(target, outcome) {
   if (events.includes(StateEvent.NET_RECOVERED)) {
     logger.info('本机网络恢复，继续判定');
   }
-  if (events.includes(StateEvent.OPENED)) {
-    logger.state(`${target.name} 已开服（登录网关延时 ${snapshot.lastLatencyMs} 毫秒）`, {
-      targetId: target.id,
-      state: 'online',
-      latencyMs: snapshot.lastLatencyMs,
-      notified: false,
-    });
-    void dispatchOpenAlert(target, snapshot);
-  }
+  // 开服提醒不挂在此处：它要跟「当前是否已开服」联动判定，见 maybeDispatchOpenAlert。
+  // 只认 OPENED（维护中 → 已开服）会漏掉「程序启动时服务器本来就开着」这条最常见的路径。
   if (events.includes(StateEvent.CLOSED)) {
     logger.state(`${target.name} 转为维护中`, { targetId: target.id, state: 'maintenance' });
   }
@@ -445,9 +428,46 @@ function handleOutcome(target, outcome) {
   // 程序启动时服务器若已经开着，状态是「检测中 → 已开服」直接跳过去的，
   // 不会产生 OPENED（那只表示「维护中 → 已开服」），只在 OPENED 里判定会漏掉
   // 这种最常见的场景——表现为探测已停但界面仍显示「监控中」。
+  // 开服提醒与监控结果联动：先按当前状态判定是否该提醒，再处理「开服即停止」
+  maybeDispatchOpenAlert(target);
+
   maybeAutoStop();
 
   broadcastState();
+}
+
+/**
+ * 开服提醒判定：与「监控到的开服情况」联动，而不是挂在某一次状态迁移事件上。
+ *
+ * 为什么不能只看 OPENED 事件：OPENED 只表示「维护中 → 已开服」。
+ * 程序刚启动、服务器本来就开着时，状态是「检测中 → 已开服」直接跳过去的，
+ * 不产生 OPENED —— 表现为「界面显示已开服，但提示音 / 语音 / 弹窗一个都没响」，
+ * 而这恰恰是最常见的使用场景。
+ *
+ * 规则：只要判定进入「已开服」就按勾选的提醒方式提醒一次；
+ * 离开该状态后标记复位，下次再开服可再次提醒。
+ */
+function maybeDispatchOpenAlert(target) {
+  const machine = runtime.machines.get(target.id);
+  if (!machine) return;
+
+  if (machine.state !== ServerState.ONLINE) {
+    machine.alerted = false;
+    return;
+  }
+  if (machine.alerted) return;
+
+  machine.alerted = true;
+  const snapshot = machine.snapshot();
+  if (logger) {
+    logger.state(`${target.name} 已开服（登录网关延时 ${snapshot.lastLatencyMs} 毫秒）`, {
+      targetId: target.id,
+      state: 'online',
+      latencyMs: snapshot.lastLatencyMs,
+      notified: false,
+    });
+  }
+  void dispatchOpenAlert(target, snapshot);
 }
 
 async function dispatchOpenAlert(target, snapshot) {
@@ -634,14 +654,16 @@ function registerIpc() {
   });
 
   // 自绘标题栏的窗口控制（窗口是 frame:false，没有系统按钮）
+  // 「—」最小化到系统托盘：隐藏窗口（而非任务栏最小化），托盘图标常驻、可随时唤回
   ipcMain.handle('window:minimize', () => {
-    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.minimize();
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.hide();
     return { ok: true };
   });
 
+  // 「✕」直接退出程序：不再拦截为「最小化到托盘」，避免用户以为关不掉
   ipcMain.handle('window:close', () => {
-    // 用 close() 而非 destroy()，以便触发「关闭按钮最小化到托盘」的设置
-    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.close();
+    runtime.quitting = true;
+    app.quit();
     return { ok: true };
   });
 
@@ -810,7 +832,8 @@ function registerIpc() {
 // ---------------------------- 生命周期 ----------------------------
 
 function createTray() {
-  tray = new Tray(loadIcon('idle'));
+  // 启动时未监控 → 红色图标
+  tray = new Tray(loadIcon('stopped'));
   tray.setToolTip('剑网三 开服监控');
   tray.setContextMenu(buildTrayMenu());
   tray.on('double-click', () => showMainWindow());

@@ -102,22 +102,47 @@ function renderServerOptions() {
     select.appendChild(option);
   }
 
+  // 先按当前监控目标定位下拉；目标不在本大区时退到本大区第一项
   const target = currentTarget();
   if (target && list.some((server) => server.id === target.id)) {
     select.value = target.id;
   } else if (list.length > 0) {
     select.value = list[0].id;
   }
-  updateTargetIp();
+  syncSelectedServer();
 }
 
 function findServer(id) {
   return appState.servers.find((server) => server.id === id) || null;
 }
 
-function updateTargetIp() {
-  const server = findServer($('selServer').value);
-  $('targetIp').textContent = server ? `IP ${server.host}:${server.port}` : '—';
+/** 运行界面「区服」下拉当前选中的区服 */
+function selectedServer() {
+  const select = $('selServer');
+  return select ? findServer(select.value) : null;
+}
+
+/**
+ * 状态块第二行显示的就是运行界面选中的区服。
+ * 它与「区服管理」共用同一份监控目标数据，选中的区服即可被监控。
+ */
+function syncSelectedServer() {
+  const server = selectedServer();
+  const el = $('statusServer');
+  if (el) el.textContent = server ? server.name : '未选择区服';
+  return server;
+}
+
+/** 把某个区服设为唯一监控目标：运行界面的「大区/区服」是单选语义 */
+function setSoleTarget(server) {
+  appState.targets = [{
+    id: server.id,
+    region: server.region,
+    name: server.name,
+    host: server.host,
+    port: server.port,
+    monitoring: true,
+  }];
 }
 
 // ------------------------------- 状态渲染 -------------------------------
@@ -139,9 +164,8 @@ function applyState(payload) {
   const titleSub = $('titlebarSub');
   if (titleSub) titleSub.textContent = style.text;
 
-  // 状态块第二行：当前监控（或选中）的区服名，随下拉切换即时更新
-  const statusServer = $('statusServer');
-  if (statusServer) statusServer.textContent = primary ? primary.name : '未选择区服';
+  // 状态块第二行：显示运行界面「区服」下拉当前选中的区服，随选择即时更新
+  syncSelectedServer();
 
   // 状态说明与状态同处一行，过长时以省略号收尾，完整内容挂到 title 上供悬停查看
   let subText;
@@ -263,7 +287,6 @@ function fillSettingsForm() {
   $('setMaintEnd').value = maintenance.end || '16:00';
   $('setMaintAbnormal').value = maintenance.abnormalOfflineMinutes;
 
-  $('setCloseToTray').checked = settings.closeToTray !== false;
   $('setAutoStart').checked = settings.autoStart === true;
 
   renderWeekdays(maintenance.days || []);
@@ -387,7 +410,8 @@ function collectSettings() {
     abnormalOfflineMinutes: Number($('setMaintAbnormal').value) || 30,
   };
 
-  base.closeToTray = $('setCloseToTray').checked;
+  // closeToTray 不再由界面控制：最小化按钮固定隐藏到托盘、关闭按钮固定退出程序，
+  // 该配置字段保留仅为兼容既有配置文件，不再读写。
   base.autoStart = $('setAutoStart').checked;
   base.repeatAlertMinutes = Number($('setRepeatAlert').value) || 0;
   // 皮肤由标题栏的菜单管理，此处不覆盖（沿用 appState.settings.skin 的当前值）
@@ -486,20 +510,25 @@ function bindEvents() {
   }
 
   $('selRegion').addEventListener('change', renderServerOptions);
-  $('selServer').addEventListener('change', updateTargetIp);
+  // 运行界面与「区服管理」联动：选中即写入监控目标，区服管理页同步勾选
+  $('selServer').addEventListener('change', async () => {
+    const server = syncSelectedServer();
+    if (!server) return;
+    setSoleTarget(server);
+    renderServers();
+    await persistTargets();
+    // 正在监控时切换目标：立刻用新目标重启监控，避免界面目标与主进程不一致
+    if (appState.state && appState.state.monitoring) {
+      await api.invoke('monitor:start', { targetIds: [server.id] });
+    }
+  });
 
   $('btnStart').addEventListener('click', async () => {
-    const server = findServer($('selServer').value);
+    const server = selectedServer();
     if (!server) return;
-    appState.targets = [{
-      id: server.id,
-      region: server.region,
-      name: server.name,
-      host: server.host,
-      port: server.port,
-      monitoring: true,
-    }];
+    setSoleTarget(server);
     renderServers();
+    await persistTargets();
     await api.invoke('monitor:start', { targetIds: [server.id] });
   });
 
@@ -861,14 +890,13 @@ const PREVIEW_SETTINGS = {
     engine: 'auto',
     language: 'zh-CN',
     voiceName: '',
-    template: '{server} 已开服，登录网关延时 {ping} 毫秒',
+    template: '已开服',
     rate: 0,
     volume: 100,
   },
   maintenance: { enabled: true, days: [4], start: '04:00', end: '16:00', abnormalOfflineMinutes: 30 },
   repeatAlertMinutes: 0,
   autoStart: false,
-  closeToTray: true,
 };
 
 const PREVIEW_STATE_TEXT = { checking: '检测中', online: '已开服', maintenance: '维护中' };
@@ -1058,7 +1086,14 @@ function createMockApi() {
   function triggerAlert() {
     const picked = [];
     if (settings.notify.sound) { playBeep(); picked.push('提示音'); }
-    if (settings.notify.voice) { speak(`蝶恋花 已开服，登录网关延时 ${latency} 毫秒`); picked.push('中文语音'); }
+    if (settings.notify.voice) {
+      // 与桌面程序一致：按播报模板渲染，默认只播报「已开服」
+      const voiceText = String(settings.voice.template || '已开服')
+        .replace(/\{server\}/g, '蝶恋花')
+        .replace(/\{ping\}/g, String(latency));
+      speak(voiceText);
+      picked.push('中文语音');
+    }
     if (settings.notify.cornerPopup) { showMockPopup(); picked.push('右下角弹窗'); }
     if (settings.notify.topmostPopup) picked.push('窗口置顶弹窗');
 
