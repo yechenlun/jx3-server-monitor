@@ -686,6 +686,36 @@ label.row select {
   flex: 0 0 auto;
 }
 
+/* 二选一控件：用颜色表示当前选中项 —— 选中＝主色底白字，未选中＝灰底灰字 */
+.segmented {
+  display: inline-flex;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+
+.seg-option {
+  padding: 4px 10px;
+  font-size: 12px;
+  color: var(--muted);
+  background: var(--panel-2);
+  border-radius: var(--radius-ctrl);
+  cursor: pointer;
+}
+
+.seg-option:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.seg-option.active {
+  color: #ffffff;
+  background: var(--accent);
+}
+
+.seg-option.active:hover {
+  background: var(--accent-hover);
+}
+
 label.check {
   display: flex;
   align-items: center;

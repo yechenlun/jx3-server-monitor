@@ -201,7 +201,13 @@
       <fieldset>
         <legend>通用</legend>
         <p class="hint">皮肤切换已移至窗口右上角标题栏。</p>
-        <p class="hint">「—」按钮最小化到系统托盘；「✕」按钮直接退出程序。</p>
+        <label class="row">「—」按钮
+          <div class="segmented" id="segMinimize"></div>
+        </label>
+        <label class="row">「✕」按钮
+          <div class="segmented" id="segClose"></div>
+        </label>
+        <p class="hint">当前选中项以主色高亮显示，点另一项即切换并立即生效。</p>
         <label class="check"><input type="checkbox" id="setAutoStart"> 开机自动启动</label>
       </fieldset>
 

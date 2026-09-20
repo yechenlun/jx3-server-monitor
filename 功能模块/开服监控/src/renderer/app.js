@@ -288,6 +288,7 @@ function fillSettingsForm() {
   $('setMaintAbnormal').value = maintenance.abnormalOfflineMinutes;
 
   $('setAutoStart').checked = settings.autoStart === true;
+  renderWindowActionSettings();
 
   renderWeekdays(maintenance.days || []);
   fillVoiceOptions(voice.voiceName || '');
@@ -559,6 +560,61 @@ function setHint(id, text, warn) {
   if (!el) return;
   el.textContent = text;
   el.classList.toggle('warn', warn === true);
+}
+
+// ------------------- 窗口按钮行为（二选一，用颜色标示当前项） -------------------
+
+const SEGMENT_OPTIONS = {
+  segMinimize: [
+    { value: 'tray', label: '最小化到托盘' },
+    { value: 'taskbar', label: '最小化到任务栏' },
+  ],
+  segClose: [
+    { value: 'tray', label: '最小化到托盘' },
+    { value: 'quit', label: '直接退出' },
+  ],
+};
+
+/** 渲染一组二选一按钮：选中项带 .active（主色高亮），点另一项即切换 */
+function renderSegmented(id, current, onPick) {
+  const box = $(id);
+  if (!box) return;
+  box.innerHTML = '';
+  for (const option of SEGMENT_OPTIONS[id] || []) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = option.value === current ? 'seg-option active' : 'seg-option';
+    button.dataset.value = option.value;
+    button.textContent = option.label;
+    button.title = option.value === current ? '当前选择' : `切换为「${option.label}」`;
+    button.addEventListener('click', () => onPick(option.value, option.label));
+    box.appendChild(button);
+  }
+}
+
+/** 「—」与「✕」按钮的行为设置：改动立即保存并重绘，颜色随选中项变化 */
+function renderWindowActionSettings() {
+  const settings = appState.settings || {};
+
+  renderSegmented('segMinimize', settings.minimizeAction || 'tray', async (value, label) => {
+    appState.settings.minimizeAction = value;
+    renderWindowActionSettings();
+    await persistSettings();
+    setHint('saveHint', `「—」按钮已设为「${label}」`, false);
+  });
+
+  renderSegmented('segClose', settings.closeAction || 'quit', async (value, label) => {
+    appState.settings.closeAction = value;
+    renderWindowActionSettings();
+    await persistSettings();
+    setHint('saveHint', `「✕」按钮已设为「${label}」`, false);
+  });
+}
+
+/** 保存设置与监控目标（窗口按钮行为改动后立即落盘，无需再点「保存设置」） */
+async function persistSettings() {
+  if (!api) return;
+  await api.invoke('settings:save', { settings: appState.settings, targets: appState.targets });
 }
 
 function toggleMonitoring(serverId, enabled) {
@@ -1000,6 +1056,8 @@ const PREVIEW_SETTINGS = {
   maintenance: { enabled: true, days: [4], start: '04:00', end: '16:00', abnormalOfflineMinutes: 30 },
   repeatAlertMinutes: 0,
   autoStart: false,
+  minimizeAction: 'tray',
+  closeAction: 'quit',
 };
 
 const PREVIEW_STATE_TEXT = { checking: '检测中', online: '已开服', maintenance: '维护中' };

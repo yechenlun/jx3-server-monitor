@@ -267,6 +267,42 @@ function showMainWindow() {
   mainWindow.focus();
 }
 
+/** 读取窗口按钮行为设置，并对取值做兜底（配置文件里可能是脏值） */
+function windowActions() {
+  const settings = getSettings() || {};
+  return {
+    minimize: settings.minimizeAction === 'taskbar' ? 'taskbar' : 'tray',
+    close: settings.closeAction === 'tray' ? 'tray' : 'quit',
+  };
+}
+
+/** 「—」按钮：最小化到托盘（隐藏窗口）或最小化到任务栏 */
+function applyMinimizeAction() {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  const action = windowActions().minimize;
+  if (action === 'taskbar') {
+    mainWindow.minimize();
+  } else {
+    mainWindow.hide();
+  }
+  // 记一条日志：两种方式在界面上都是"窗口不见了"，日志能区分实际执行了哪一种
+  if (logger) {
+    logger.info(`「—」按钮：${action === 'taskbar' ? '已最小化到任务栏' : '已最小化到系统托盘'}`);
+  }
+}
+
+/** 「✕」按钮：直接退出程序，或最小化到托盘 */
+function applyCloseAction() {
+  if (windowActions().close === 'tray') {
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.hide();
+    if (logger) logger.info('「✕」按钮：已最小化到系统托盘（未退出程序）');
+    return;
+  }
+  if (logger) logger.info('「✕」按钮：正在退出程序');
+  runtime.quitting = true;
+  app.quit();
+}
+
 function createMainWindow() {
   mainWindow = new BrowserWindow({
     width: 620,
@@ -294,9 +330,14 @@ function createMainWindow() {
   mainWindow.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
   mainWindow.once('ready-to-show', () => mainWindow.show());
 
-  // 关闭即退出：与标题栏「✕」行为一致（Alt+F4 也走这里），
-  // 不再拦截为「最小化到托盘」——需要最小化到托盘请用标题栏的「—」按钮。
-  mainWindow.on('close', () => {
+  // Alt+F4 与标题栏「✕」行为一致，都遵循窗口按钮设置
+  mainWindow.on('close', (event) => {
+    const { close } = windowActions();
+    if (!runtime.quitting && close === 'tray') {
+      event.preventDefault();
+      mainWindow.hide();
+      return;
+    }
     runtime.quitting = true;
   });
 
@@ -656,16 +697,14 @@ function registerIpc() {
   });
 
   // 自绘标题栏的窗口控制（窗口是 frame:false，没有系统按钮）
-  // 「—」最小化到系统托盘：隐藏窗口（而非任务栏最小化），托盘图标常驻、可随时唤回
+  // 两者行为都可在「设置 → 通用」里切换，见 applyMinimizeAction / applyCloseAction
   ipcMain.handle('window:minimize', () => {
-    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.hide();
+    applyMinimizeAction();
     return { ok: true };
   });
 
-  // 「✕」直接退出程序：不再拦截为「最小化到托盘」，避免用户以为关不掉
   ipcMain.handle('window:close', () => {
-    runtime.quitting = true;
-    app.quit();
+    applyCloseAction();
     return { ok: true };
   });
 

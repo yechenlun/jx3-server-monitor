@@ -66,8 +66,10 @@ const DEFAULT_SETTINGS = {
     },
     repeatAlertMinutes: 0,
     autoStart: false,
-    // 保留字段以兼容既有配置文件，程序已不再读取它：
-    // 标题栏「—」固定最小化到托盘，「✕」固定直接退出程序（见 index.js 的窗口控制）
+    // 标题栏窗口按钮的行为，可在「设置 → 通用」里切换
+    minimizeAction: 'tray',    // 「—」：tray 最小化到托盘 | taskbar 最小化到任务栏
+    closeAction: 'quit',       // 「✕」：quit 直接退出程序 | tray 最小化到托盘
+    // 历史字段：仅为兼容既有配置文件保留，程序已不再读取
     closeToTray: true,
   },
   targets: [],
