@@ -441,14 +441,35 @@ function renderServers() {
     const tdRegion = document.createElement('td');
     tdRegion.textContent = server.region;
 
+    // 区服名 + 启用状态标签：标签可点击，用来切换「启用 / 停用」，
+    // 并在悬浮时说明停用原因（如长安城是官方数据互通并入其他服务器后地址失效）
     const tdName = document.createElement('td');
-    tdName.textContent = server.enabled === false ? `${server.name}（已停用）` : server.name;
+    const nameText = document.createElement('span');
+    nameText.textContent = server.name;
+    tdName.appendChild(nameText);
 
+    const tag = document.createElement('button');
+    if (server.enabled === false) {
+      tag.className = 'server-tag disabled';
+      tag.textContent = '已停用';
+      tag.title = server.remark
+        ? `${server.remark}\n点击可重新启用（启用后请点「一键名单校验」或直接改 IP）`
+        : '该区服地址实测不可达。点击可重新启用；若地址已变更请直接修改 IP';
+      tag.addEventListener('click', () => setServerEnabled(server.id, true));
+    } else {
+      tag.className = 'server-tag';
+      tag.textContent = '启用中';
+      tag.title = '点击可停用该区服（停用只是标记，不影响监控勾选）';
+      tag.addEventListener('click', () => setServerEnabled(server.id, false));
+    }
+    tdName.appendChild(tag);
+
+    // IP 与端口可直接编辑：官方合并 / 迁移导致地址变化时，用户可自行修正
     const tdHost = document.createElement('td');
-    tdHost.textContent = server.host;
+    tdHost.appendChild(makeCellEditor(server, 'host', 'text'));
 
     const tdPort = document.createElement('td');
-    tdPort.textContent = String(server.port || 3724);
+    tdPort.appendChild(makeCellEditor(server, 'port', 'number'));
 
     const tdCheckResult = document.createElement('td');
     tdCheckResult.textContent = CHECK_TEXT[server.checkResult] || server.checkResult || '未校验';
@@ -461,6 +482,83 @@ function renderServers() {
     tr.append(tdCheck, tdRegion, tdName, tdHost, tdPort, tdCheckResult, tdLatency);
     tbody.appendChild(tr);
   }
+}
+
+/** 表格内可直接编辑的单元格（IP / 端口）：回车或失焦即保存 */
+function makeCellEditor(server, field, type) {
+  const editor = document.createElement('input');
+  editor.className = 'cell-input';
+  editor.type = type;
+  if (type === 'number') {
+    editor.min = '1';
+    editor.max = '65535';
+  }
+  editor.value = String(server[field] == null ? '' : server[field]);
+  editor.title = field === 'host' ? '可直接修改 IP，回车或移开焦点即保存' : '可直接修改端口，回车或移开焦点即保存';
+
+  editor.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') editor.blur();
+  });
+
+  editor.addEventListener('change', async () => {
+    const raw = editor.value.trim();
+    const label = field === 'host' ? 'IP' : '端口';
+
+    if (type === 'number') {
+      const next = Number(raw);
+      if (!Number.isInteger(next) || next < 1 || next > 65535) {
+        setHint('verifyHint', `${label}必须是 1–65535 的整数`, true);
+        editor.value = String(server[field]);
+        return;
+      }
+      if (next === server[field]) return;
+      server[field] = next;
+    } else {
+      if (!raw) {
+        setHint('verifyHint', `${label}不能为空`, true);
+        editor.value = String(server[field]);
+        return;
+      }
+      if (raw === server[field]) return;
+      server[field] = raw;
+    }
+
+    // 地址变了，原来的校验结论就失效了，重置为「未校验」
+    server.checkResult = null;
+    server.latencyMs = null;
+    server.remark = '地址已被手动修改，建议重新执行一次「一键名单校验」';
+
+    await saveServers();
+    setHint('verifyHint', `已保存 ${server.name} 的${label}`, false);
+    renderServers();
+  });
+
+  return editor;
+}
+
+/** 切换区服的启用 / 停用标记 */
+async function setServerEnabled(serverId, enabled) {
+  const server = findServer(serverId);
+  if (!server) return;
+  server.enabled = enabled;
+  await saveServers();
+  setHint('verifyHint', `${server.name} 已${enabled ? '启用' : '停用'}`, false);
+  renderServers();
+}
+
+/** 保存区服库到磁盘 */
+async function saveServers() {
+  if (!api) return;
+  const result = await api.invoke('serverlist:save', { servers: appState.servers });
+  if (result && Array.isArray(result.servers)) appState.servers = result.servers;
+}
+
+/** 统一的提示文案（成功为绿色，失败为警告色） */
+function setHint(id, text, warn) {
+  const el = $(id);
+  if (!el) return;
+  el.textContent = text;
+  el.classList.toggle('warn', warn === true);
 }
 
 function toggleMonitoring(serverId, enabled) {

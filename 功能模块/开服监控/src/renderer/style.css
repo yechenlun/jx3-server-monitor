@@ -750,6 +750,10 @@ input[type="range"] {
   color: var(--online);
 }
 
+.save-hint.warn {
+  color: var(--maintenance);
+}
+
 .hint {
   margin-top: 8px;
   font-size: 11px;
@@ -801,6 +805,39 @@ input[type="range"] {
 .server-table td.ok { color: var(--online); }
 .server-table td.bad { color: var(--neterror); }
 .server-table td.muted { color: var(--muted); }
+
+/* 区服管理：启用状态标签（可点击切换）与可直接编辑的 IP / 端口单元格 */
+
+.server-tag {
+  margin-left: 6px;
+  padding: 1px 7px;
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--muted);
+  background: var(--panel-2);
+  border-radius: 9px;
+  cursor: pointer;
+}
+
+.server-tag:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.server-tag.disabled {
+  color: var(--maintenance);
+}
+
+.cell-input {
+  width: 120px;
+  padding: 3px 6px;
+  font-size: 12px;
+  font-family: Consolas, "Microsoft YaHei UI", monospace;
+}
+
+.server-table td .cell-input[type="number"] {
+  width: 70px;
+}
 
 /* ------------------------- 底部 ------------------------- */
 
