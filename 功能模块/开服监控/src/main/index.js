@@ -669,7 +669,8 @@ function registerIpc() {
 
   ipcMain.handle('monitor:start', (_event, payload) => {
     startMonitoring(payload && payload.targetIds);
-    return { ok: true, state: statePayload() };
+    // started 告诉界面「监控是否真的起来了」：没有可监控目标时界面不应最小化到托盘
+    return { ok: true, started: runtime.monitoring, state: statePayload() };
   });
 
   ipcMain.handle('monitor:stop', () => {

@@ -529,7 +529,12 @@ function bindEvents() {
     setSoleTarget(server);
     renderServers();
     await persistTargets();
-    await api.invoke('monitor:start', { targetIds: [server.id] });
+    const result = await api.invoke('monitor:start', { targetIds: [server.id] });
+    // 监控确实启动后再最小化到托盘：不挡住用户正在做的事，
+    // 开服时会由提示音 / 语音 / 弹窗告知（失败或没目标时保持窗口，便于看到原因）
+    if (result && result.started) {
+      await api.invoke('window:minimize').catch(() => {});
+    }
   });
 
   $('btnStop').addEventListener('click', async () => {
@@ -1175,7 +1180,7 @@ function createMockApi() {
         emitLog('info', '开始监控：蝶恋花（浏览器预览模式，模拟数据）');
         emitState();
         scheduleNext();
-        return { ok: true, state: statePayload() };
+        return { ok: true, started: true, state: statePayload() };
 
       case 'monitor:stop':
         monitoring = false;
