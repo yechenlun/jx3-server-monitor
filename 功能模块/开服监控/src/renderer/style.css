@@ -494,6 +494,29 @@ button.link:hover {
   display: block;
 }
 
+/* 运行视图：整页不滚动，把剩余高度全部让给「事件日志」，由日志列表自己滚动。
+   设置与区服管理页的内容本来就比窗口长，仍保留整页滚动（否则下方选项看不到）。 */
+#view-run.active {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+#view-run .metrics {
+  flex: 0 0 auto;   /* 指标区固定高度，不参与伸缩 */
+}
+
+#view-run .log-panel {
+  flex: 1 1 auto;
+  min-height: 0;    /* 关键：允许收缩，日志列表才能在内部滚动而不是把整页顶开 */
+}
+
+#view-run .log-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none; /* 高度改由 flex 撑满，不再写死 300px */
+}
+
 /* ------------------------- 状态与指标（左右两列） ------------------------- */
 
 /* 左列是状态块，纵向跨满右列四行的高度、内容垂直居中；
