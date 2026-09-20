@@ -552,12 +552,11 @@ button.link:hover {
 
 .metric-status {
   border-left: 3px solid var(--accent);
-  min-width: 0;                     /* 长文本不得把整列撑开 */
+  min-width: 0;              /* 长文本不得把整列撑开 */
   flex-direction: column;
-  align-items: center;              /* 三行内容水平居中 */
-  justify-content: space-between;   /* 三行拉开间距，均匀撑满整块高度 */
-  padding: 14px 12px;               /* 首末行不贴边 */
-  gap: 4px;                         /* 兜底最小间距：说明折行时避免文字粘连 */
+  align-items: center;       /* 三行内容水平居中 */
+  justify-content: center;   /* 三行整体垂直居中，不撑满整块 */
+  gap: 12px;                 /* 三行之间的间距 */
 }
 
 .status-label {
