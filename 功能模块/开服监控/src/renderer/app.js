@@ -1,7 +1,9 @@
 'use strict';
 // 主窗口渲染进程逻辑：只通过 preload 暴露的白名单通道与主进程通信。
 
-const api = window.monitorApi;
+// 正常情况下由 preload 注入 window.monitorApi；
+// 在浏览器里直接打开本页面时（无 Electron），会切换到内置的模拟数据预览模式。
+let api = window.monitorApi;
 
 // 状态展示配置（颜色与设计文档 §2.5 一致）
 const STATUS_STYLE = {
@@ -593,9 +595,9 @@ function bindEvents() {
 
 async function boot() {
   if (!api) {
-    $('statusText').textContent = '预加载脚本未就绪';
-    $('statusSub').textContent = '无法与主进程通信，请检查 preload 配置';
-    return;
+    // 浏览器预览模式：用内置模拟数据驱动界面，便于零依赖查看 Demo
+    api = createMockApi();
+    mountPreviewBanner();
   }
 
   const init = await api.invoke('app:get-init');
@@ -635,6 +637,417 @@ async function boot() {
     }
     $('metricUptime').textContent = formatDuration(Math.floor((Date.now() - state.startedAt) / 1000));
   }, 1000);
+}
+
+// ============================================================================
+// 浏览器预览模式
+//
+// 在浏览器里直接打开本页面（没有 Electron、没有 preload）时启用：
+// 用内置模拟数据驱动整套界面与交互，便于零依赖查看 Demo 的界面效果。
+//
+// 重要说明：预览模式**不做任何真实网络请求**，所有探测结果都是模拟值；
+// 右下角弹窗也只在页面内绘制卡片，不是真正的系统级窗口。
+// 真实探测请运行 `npm start` 启动桌面程序。
+// ============================================================================
+
+// 与 src/main/config.js 的 DEFAULT_SERVERS 保持一致（预览模式无法 require，故此处复制）
+const PREVIEW_SERVERS = [
+  { id: 'wj-meijianxue', region: '无界区', name: '眉间雪', host: '109.244.61.234', port: 3724, enabled: true, checkResult: 'ok', latencyMs: 79 },
+  { id: 'wj-shanhaixf', region: '无界区', name: '山海相逢', host: '109.244.61.231', port: 3724, enabled: true, checkResult: 'ok', latencyMs: 49 },
+  { id: 'dx-longzhenghd', region: '电信区', name: '龙争虎斗', host: '109.244.61.69', port: 3724, enabled: true, checkResult: 'ok', latencyMs: 48 },
+  { id: 'dx-jiandanqx', region: '电信区', name: '剑胆琴心', host: '109.244.61.42', port: 3724, enabled: true, checkResult: 'ok', latencyMs: 48 },
+  { id: 'dx-juedaitj', region: '电信区', name: '绝代天骄', host: '109.244.61.178', port: 3724, enabled: true, checkResult: 'ok', latencyMs: 46 },
+  { id: 'dx-douzhuaxy', region: '电信区', name: '斗转星移', host: '109.244.61.133', port: 3724, enabled: true, checkResult: 'ok', latencyMs: 52 },
+  { id: 'dx-qiankunyz', region: '电信区', name: '乾坤一掷', host: '109.244.61.154', port: 3724, enabled: true, checkResult: 'ok', latencyMs: 50 },
+  { id: 'dx-youyuelun', region: '电信区', name: '幽月轮', host: '109.244.61.117', port: 3724, enabled: true, checkResult: 'ok', latencyMs: 50 },
+  { id: 'dx-mengjiangn', region: '电信区', name: '梦江南', host: '109.244.61.59', port: 3724, enabled: true, checkResult: 'ok', latencyMs: 44 },
+  { id: 'dx-changancheng', region: '电信区', name: '长安城', host: '109.244.61.52', port: 3724, enabled: false, checkResult: 'timeout', latencyMs: null, remark: '实测 2501 毫秒超时，疑似已合并' },
+  { id: 'dx-weiwozun', region: '电信区', name: '唯我独尊', host: '109.244.61.89', port: 3724, enabled: true, checkResult: 'ok', latencyMs: 55 },
+  { id: 'dx-dielianhua', region: '电信区', name: '蝶恋花', host: '109.244.61.112', port: 3724, enabled: true, checkResult: 'ok', latencyMs: 57 },
+  { id: 'sx-tianeping', region: '双线区', name: '天鹅坪', host: '109.244.62.129', port: 3724, enabled: true, checkResult: 'ok', latencyMs: 53 },
+  { id: 'sx-pozhenzi', region: '双线区', name: '破阵子', host: '109.244.62.128', port: 3724, enabled: true, checkResult: 'ok', latencyMs: 43 },
+  { id: 'sx-feilongzt', region: '双线区', name: '飞龙在天', host: '109.244.62.130', port: 3724, enabled: true, checkResult: 'ok', latencyMs: 49 },
+];
+
+// 与 src/main/config.js 的 DEFAULT_SETTINGS.settings 保持一致
+const PREVIEW_SETTINGS = {
+  probeTimeoutMs: 2500,
+  dataWaitMs: 1200,
+  intervalIdleMs: 10000,
+  intervalMaintenanceMs: 3000,
+  intervalOnlineMs: 30000,
+  intervalNetErrorMs: 15000,
+  onlineStreak: 2,
+  offlineStreak: 3,
+  maxConcurrent: 4,
+  probeGapMs: 150,
+  strictPacketCheck: false,
+  protocolDriftAlert: true,
+  baseline: { enabled: true, host: '223.5.5.5', port: 443, cacheMs: 10000 },
+  notify: {
+    sound: true,
+    voice: true,
+    cornerPopup: true,
+    cornerPopupDurationMs: 8000,
+    cornerPopupMaxStack: 3,
+    cornerPopupMonitor: 'primary',
+    topmostPopup: false,
+    launchGame: false,
+    gamePath: '',
+  },
+  voice: {
+    engine: 'auto',
+    language: 'zh-CN',
+    voiceName: '',
+    template: '{server} 已开服，登录网关延时 {ping} 毫秒',
+    rate: 0,
+    volume: 100,
+  },
+  maintenance: { enabled: true, days: [4], start: '04:00', end: '16:00', abnormalOfflineMinutes: 30 },
+  repeatAlertMinutes: 0,
+  autoStart: false,
+  closeToTray: true,
+};
+
+const PREVIEW_STATE_TEXT = { checking: '检测中', online: '已开服', maintenance: '维护中' };
+
+function mountPreviewBanner() {
+  const bar = document.createElement('div');
+  bar.className = 'preview-bar';
+  bar.textContent = '浏览器预览模式（模拟数据）：界面与交互均可点击查看，但探测结果是模拟值，'
+    + '弹窗为页面内模拟。真实探测请运行 npm start 启动桌面程序。';
+  const root = document.getElementById('app');
+  root.insertBefore(bar, root.firstChild);
+}
+
+function createMockApi() {
+  const settings = JSON.parse(JSON.stringify(PREVIEW_SETTINGS));
+  const servers = PREVIEW_SERVERS.map((item) => ({ ...item }));
+  const targets = [{
+    id: 'dx-dielianhua', region: '电信区', name: '蝶恋花', host: '109.244.61.112', port: 3724, monitoring: true,
+  }];
+
+  const logs = [];
+  const stateListeners = new Set();
+  const logListeners = new Set();
+
+  let monitoring = false;
+  let startedAt = 0;
+  let timer = null;
+  let tick = 0;
+  let onlineCount = 0;
+  let offlineCount = 0;
+  let serverState = 'checking';
+  let latency = 0;
+
+  function enabledChannelNames() {
+    const list = [];
+    if (settings.notify.sound) list.push('提示音');
+    if (settings.notify.voice) list.push('中文语音');
+    if (settings.notify.cornerPopup) list.push('右下角弹窗');
+    if (settings.notify.topmostPopup) list.push('窗口置顶弹窗');
+    return list;
+  }
+
+  function snapshot() {
+    const online = serverState === 'online';
+    return {
+      state: serverState,
+      displayState: serverState,
+      stateText: PREVIEW_STATE_TEXT[serverState] || serverState,
+      onlineCount,
+      offlineCount,
+      networkOk: true,
+      lastResult: online ? 'online' : 'noResponse',
+      lastLatencyMs: latency,
+      lastCheckAt: Date.now(),
+      lastPacketLength: online ? 44 : 0,
+      lastDetail: online ? '' : '连接超时（模拟）',
+    };
+  }
+
+  function statePayload() {
+    return {
+      monitoring,
+      startedAt,
+      networkOk: true,
+      maintenanceActive: false,
+      enabledChannels: enabledChannelNames(),
+      primaryState: monitoring ? serverState : 'idle',
+      targets: targets.map((item) => ({
+        ...item,
+        monitoring: monitoring && item.monitoring !== false,
+        snapshot: monitoring ? snapshot() : null,
+      })),
+    };
+  }
+
+  function emitState() {
+    const payload = statePayload();
+    for (const callback of stateListeners) {
+      try { callback(payload); } catch (err) { /* 忽略单个订阅者的异常 */ }
+    }
+  }
+
+  function emitLog(level, text) {
+    const now = new Date();
+    const record = {
+      time: now.toISOString(),
+      timeText: `${pad2(now.getHours())}:${pad2(now.getMinutes())}:${pad2(now.getSeconds())}`,
+      level,
+      text,
+    };
+    logs.push(record);
+    for (const callback of logListeners) {
+      try { callback(record); } catch (err) { /* 忽略 */ }
+    }
+  }
+
+  function playBeep() {
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      const ctx = new Ctx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.frequency.value = 880;
+      gain.gain.setValueAtTime(0.18, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.36);
+      setTimeout(() => ctx.close(), 900);
+    } catch (err) {
+      // 浏览器可能因未发生用户交互而拒绝播放，忽略即可
+    }
+  }
+
+  function speak(text) {
+    try {
+      if (!window.speechSynthesis) return;
+      const utterance = new SpeechSynthesisUtterance(String(text));
+      utterance.lang = 'zh-CN';
+      utterance.rate = 1;
+      window.speechSynthesis.speak(utterance);
+    } catch (err) {
+      // 忽略
+    }
+  }
+
+  function showMockPopup() {
+    let layer = document.querySelector('.mock-popup-layer');
+    if (!layer) {
+      layer = document.createElement('div');
+      layer.className = 'mock-popup-layer';
+      document.body.appendChild(layer);
+    }
+    const now = new Date();
+    const card = document.createElement('div');
+    card.className = 'mock-popup';
+
+    const head = document.createElement('div');
+    head.className = 'mock-head';
+    const badge = document.createElement('span');
+    badge.className = 'mock-badge';
+    badge.textContent = '已开服';
+    const hint = document.createElement('span');
+    hint.textContent = '模拟弹窗';
+    head.append(badge, hint);
+
+    const server = document.createElement('div');
+    server.className = 'mock-server';
+    server.textContent = '蝶恋花';
+
+    const meta = document.createElement('div');
+    meta.className = 'mock-meta';
+    const pingSpan = document.createElement('span');
+    pingSpan.textContent = `登录网关延时 ${latency} 毫秒`;
+    const timeSpan = document.createElement('span');
+    timeSpan.textContent = `${pad2(now.getHours())}:${pad2(now.getMinutes())}:${pad2(now.getSeconds())}`;
+    meta.append(pingSpan, timeSpan);
+
+    card.append(head, server, meta);
+    layer.appendChild(card);
+
+    const duration = Math.max(3000, Number(settings.notify.cornerPopupDurationMs) || 8000);
+    setTimeout(() => card.remove(), duration);
+
+    const maxStack = Math.max(1, Number(settings.notify.cornerPopupMaxStack) || 3);
+    while (layer.childElementCount > maxStack) layer.removeChild(layer.firstChild);
+  }
+
+  function triggerAlert() {
+    const picked = [];
+    if (settings.notify.sound) { playBeep(); picked.push('提示音'); }
+    if (settings.notify.voice) { speak(`蝶恋花 已开服，登录网关延时 ${latency} 毫秒`); picked.push('中文语音'); }
+    if (settings.notify.cornerPopup) { showMockPopup(); picked.push('右下角弹窗'); }
+    if (settings.notify.topmostPopup) picked.push('窗口置顶弹窗');
+
+    if (picked.length === 0) {
+      emitLog('info', '未启用任何提醒方式，本次开服仅记录日志（模拟）');
+    } else {
+      emitLog('info', `蝶恋花 开服提醒已执行：${picked.join('、')}（模拟）`);
+    }
+  }
+
+  function scheduleNext() {
+    if (!monitoring) return;
+    if (timer) clearTimeout(timer);
+    // 预览模式把节奏加快到 2 秒，方便快速看到状态翻转
+    timer = setTimeout(runTick, 2000);
+  }
+
+  function runTick() {
+    if (!monitoring) return;
+    tick += 1;
+
+    if (tick <= 3) {
+      // 前 3 次模拟维护中
+      offlineCount += 1;
+      onlineCount = 0;
+      serverState = offlineCount >= 3 ? 'maintenance' : 'checking';
+      emitLog('info', `蝶恋花 探测结果 noResponse（连接超时，模拟第 ${tick} 次）`);
+    } else {
+      onlineCount += 1;
+      offlineCount = 0;
+      latency = 18 + Math.floor(Math.random() * 22);
+      emitLog('info', `蝶恋花 探测结果 online（延时 ${latency} 毫秒，报文 44 字节）`);
+      if (onlineCount >= 2 && serverState !== 'online') {
+        const wasOffline = serverState === 'maintenance';
+        serverState = 'online';
+        if (wasOffline) {
+          emitLog('state', `蝶恋花 已开服（登录网关延时 ${latency} 毫秒）`);
+          triggerAlert();
+        }
+      }
+    }
+
+    emitState();
+    scheduleNext();
+  }
+
+  async function invoke(channel, payload) {
+    switch (channel) {
+      case 'app:get-init':
+        return {
+          settings,
+          targets,
+          servers,
+          state: statePayload(),
+          logs: logs.slice(-100),
+          channels: enabledChannelNames(),
+        };
+
+      case 'monitor:start':
+        monitoring = true;
+        startedAt = Date.now();
+        tick = 0;
+        onlineCount = 0;
+        offlineCount = 0;
+        serverState = 'checking';
+        emitLog('info', '开始监控：蝶恋花（浏览器预览模式，模拟数据）');
+        emitState();
+        scheduleNext();
+        return { ok: true, state: statePayload() };
+
+      case 'monitor:stop':
+        monitoring = false;
+        startedAt = 0;
+        if (timer) { clearTimeout(timer); timer = null; }
+        emitLog('info', '已停止监控');
+        emitState();
+        return { ok: true, state: statePayload() };
+
+      case 'monitor:probe-once':
+        emitLog('info', '立即检测一次（模拟）：蝶恋花 探测结果 online，延时 22 毫秒，报文 44 字节');
+        return { ok: true };
+
+      case 'settings:save':
+        if (payload && payload.settings) Object.assign(settings, payload.settings);
+        if (payload && Array.isArray(payload.targets)) {
+          targets.length = 0;
+          targets.push(...payload.targets);
+        }
+        emitLog('info', '设置已保存（浏览器预览模式：仅保存在内存中，刷新即还原）');
+        emitState();
+        return { ok: true, settings, targets };
+
+      case 'notify:toggle':
+        settings.notify[payload.channel] = payload.enabled === true;
+        emitLog(
+          'info',
+          enabledChannelNames().length
+            ? `提醒方式已更新：${enabledChannelNames().join('、')}`
+            : '提醒方式已全部关闭，开服时只会记录日志',
+        );
+        emitState();
+        return { ok: true, channels: enabledChannelNames() };
+
+      case 'notify:list-voices': {
+        const collect = () => (window.speechSynthesis ? window.speechSynthesis.getVoices() : [])
+          .filter((voice) => /^zh/i.test(voice.lang))
+          .map((voice) => `${voice.name}（${voice.lang}）`);
+        let voices = collect();
+        if (voices.length === 0 && window.speechSynthesis) {
+          await new Promise((resolve) => setTimeout(resolve, 400));
+          voices = collect();
+        }
+        return { ok: true, voices };
+      }
+
+      case 'notify:test-voice': {
+        const template = (payload && payload.template) || settings.voice.template;
+        speak(String(template).replace(/\{server\}/g, '蝶恋花').replace(/\{ping\}/g, '47'));
+        emitLog('info', '语音试听（使用浏览器内置中文语音合成）');
+        return { ok: true };
+      }
+
+      case 'notify:preview-popup':
+        showMockPopup();
+        emitLog('info', '已预览右下角弹窗（页面内模拟；真实程序为系统级弹窗）');
+        return { ok: true };
+
+      case 'serverlist:verify': {
+        emitLog('info', `开始校验区服名单，共 ${servers.length} 条（模拟）`);
+        const results = servers.map((item) => ({
+          id: item.id,
+          name: `${item.region}-${item.name}`,
+          checkResult: item.checkResult || 'ok',
+          latencyMs: item.latencyMs,
+        }));
+        const dead = results.filter((item) => item.checkResult !== 'ok');
+        emitLog(
+          'info',
+          `名单校验完成（模拟）：正常 ${results.length - dead.length} 条`
+          + `${dead.length ? `，疑似失效 ${dead.length} 条（${dead.map((item) => item.name).join('、')}）` : ''}`,
+        );
+        return { ok: true, results, servers };
+      }
+
+      case 'serverlist:save':
+        return { ok: true, servers };
+
+      case 'serverlist:import':
+      case 'serverlist:export':
+        emitLog('warn', '浏览器预览模式不支持文件导入导出，请在桌面程序中使用');
+        return { ok: false, error: '浏览器预览模式不支持文件操作' };
+
+      case 'app:open-log-dir':
+        emitLog('warn', '浏览器预览模式无法打开日志目录');
+        return { ok: false };
+
+      default:
+        return { ok: false, error: `预览模式未实现的通道：${channel}` };
+    }
+  }
+
+  return {
+    invoke,
+    onState(callback) { stateListeners.add(callback); return () => stateListeners.delete(callback); },
+    onLog(callback) { logListeners.add(callback); return () => logListeners.delete(callback); },
+    onTrayAction() { return () => {}; },
+  };
 }
 
 boot().catch((err) => {

@@ -9,6 +9,10 @@ const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '..');
 const DEBUG_PORT = 9333;
+// 冒烟测试使用独立的用户数据目录：
+// 否则会与用户正在运行的实例争抢 Electron 的磁盘缓存目录，导致
+// "Unable to move the cache: 拒绝访问 (0x5)" 之类的假失败。
+const USER_DATA_DIR = path.join(ROOT, '.smoke-data');
 const electronPath = require('electron');
 
 const checks = [];
@@ -102,7 +106,11 @@ const PROBE_EXPRESSION = `(() => {
 async function main() {
   let child = null;
   try {
-    child = spawn(electronPath, ['.', `--remote-debugging-port=${DEBUG_PORT}`], {
+    child = spawn(electronPath, [
+      '.',
+      `--remote-debugging-port=${DEBUG_PORT}`,
+      `--user-data-dir=${USER_DATA_DIR}`,
+    ], {
       cwd: ROOT,
       env: { ...process.env, JX3_MONITOR_SMOKE_BYPASS: '1' },
       stdio: ['ignore', 'pipe', 'pipe'],

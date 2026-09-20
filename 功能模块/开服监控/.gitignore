@@ -11,3 +11,6 @@ config/servers.json
 # 临时文件
 *.tmp
 *.bak
+
+# 冒烟测试的独立用户数据目录
+.smoke-data/

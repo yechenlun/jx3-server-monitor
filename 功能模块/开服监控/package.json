@@ -6,7 +6,9 @@
   "main": "src/main/index.js",
   "scripts": {
     "start": "electron .",
+    "preview": "node scripts/preview-server.js",
     "check": "node scripts/check.js",
+    "check:dom": "node scripts/check-dom.js",
     "test": "node --test",
     "smoke": "node scripts/smoke.js",
     "assets": "powershell -ExecutionPolicy Bypass -File scripts/gen-assets.ps1",
