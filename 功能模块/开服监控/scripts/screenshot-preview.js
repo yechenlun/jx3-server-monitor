@@ -72,6 +72,14 @@ app.whenReady().then(async () => {
       await win.loadURL(TARGET_URL);
       await delay(1500);
 
+      // 可选：截图前切换皮肤（SHOT_SKIN=dark|light）
+      if (process.env.SHOT_SKIN) {
+        await win.webContents.executeJavaScript(
+          `document.documentElement.dataset.skin = ${JSON.stringify(process.env.SHOT_SKIN)};`,
+        );
+        await delay(400);
+      }
+
       const image = await win.webContents.capturePage();
       entry.截图 = path.join(OUT_DIR, `${shot.name}.png`);
       fs.writeFileSync(entry.截图, image.toPNG());

@@ -23,6 +23,7 @@ const DEFAULT_SETTINGS = {
     intervalOnlineMs: 30000,
     intervalNetErrorMs: 15000,
     stopOnOnline: true,        // 判定为「已开服」后是否停止该目标的监控
+    skin: 'dark',              // 皮肤：dark（启动器深色）| light（浅色）| system（跟随系统）
     onlineStreak: 2,
     offlineStreak: 3,
     maxConcurrent: 4,

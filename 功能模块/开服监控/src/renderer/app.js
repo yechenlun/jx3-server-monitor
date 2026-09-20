@@ -261,6 +261,7 @@ function fillSettingsForm() {
 
   $('setCloseToTray').checked = settings.closeToTray !== false;
   $('setAutoStart').checked = settings.autoStart === true;
+  $('selSkin').value = settings.skin || 'dark';
 
   renderWeekdays(maintenance.days || []);
   fillVoiceOptions(voice.voiceName || '');
@@ -386,6 +387,7 @@ function collectSettings() {
   base.closeToTray = $('setCloseToTray').checked;
   base.autoStart = $('setAutoStart').checked;
   base.repeatAlertMinutes = Number($('setRepeatAlert').value) || 0;
+  base.skin = $('selSkin').value || 'dark';
 
   return base;
 }
@@ -521,6 +523,14 @@ function bindEvents() {
     api.invoke('window:close').catch(() => {});
   });
 
+  // 皮肤：切换即时生效并立即落盘（与提醒方式复选框的交互一致）
+  $('selSkin').addEventListener('change', async () => {
+    const skin = $('selSkin').value || 'dark';
+    appState.settings.skin = skin;
+    applySkin(skin);
+    await api.invoke('settings:save', { settings: appState.settings, targets: appState.targets });
+  });
+
   $('btnClearLog').addEventListener('click', () => {
     appState.logs = [];
     renderLogs();
@@ -619,6 +629,22 @@ function bindEvents() {
 
 // ------------------------------- 启动 -------------------------------
 
+// ------------------------------- 皮肤 -------------------------------
+
+/** 把皮肤设置解析成实际生效的皮肤（处理「跟随系统」） */
+function resolveSkin(skin) {
+  if (skin === 'system') {
+    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+  return skin === 'light' ? 'light' : 'dark';
+}
+
+/** 应用皮肤：只切 html 上的 data-skin，具体配色全部由 CSS 变量决定 */
+function applySkin(skin) {
+  document.documentElement.dataset.skin = resolveSkin(skin);
+  appState.skin = skin;
+}
+
 async function boot() {
   if (!api) {
     // 浏览器预览模式：用内置模拟数据驱动界面，便于零依赖查看 Demo
@@ -628,6 +654,7 @@ async function boot() {
 
   const init = await api.invoke('app:get-init');
   appState.settings = init.settings;
+  applySkin(init.settings.skin || 'dark');
   appState.targets = init.targets;
   appState.servers = init.servers;
   appState.logs = (init.logs || []).slice().reverse();
@@ -653,6 +680,14 @@ async function boot() {
   });
 
   bindEvents();
+
+  // 「跟随系统」时，系统深浅色变化要跟着切
+  const darkMedia = window.matchMedia('(prefers-color-scheme: dark)');
+  if (darkMedia.addEventListener) {
+    darkMedia.addEventListener('change', () => {
+      if (appState.settings && appState.settings.skin === 'system') applySkin('system');
+    });
+  }
 
   // 监控时长每秒刷新
   setInterval(() => {
@@ -704,6 +739,7 @@ const PREVIEW_SETTINGS = {
   intervalOnlineMs: 30000,
   intervalNetErrorMs: 15000,
   stopOnOnline: true,
+  skin: 'dark',
   onlineStreak: 2,
   offlineStreak: 3,
   maxConcurrent: 4,

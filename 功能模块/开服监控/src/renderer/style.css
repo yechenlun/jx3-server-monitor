@@ -28,9 +28,41 @@
   --idle: #6b7280;          /* 未监控 */
 
   --accent: #3b5bff;
+  --accent-hover: #4d6bff;
   --accent-soft: #1e2740;
+  --badge-text: #0f1a12;    /* 状态徽章上的文字色 */
+  --warn-border: #4a3a22;   /* 警示描边（预览标记等） */
   --radius-card: 10px;
   --radius-ctrl: 8px;
+}
+
+/* 皮肤：浅色 —— 变量名与深色完全一致，整组换值即可换肤。
+   新增皮肤时照此再加一个 :root[data-skin="..."] 块即可。 */
+:root[data-skin="light"] {
+  --bg: #f4f5f7;
+  --panel: #ffffff;
+  --panel-2: #eceef2;
+  --panel-3: #f7f8fa;
+  --hover: #e2e5ec;
+  --border: #dfe2e8;
+  --border-soft: #e8eaef;
+
+  --text: #1c1f26;
+  --text-soft: #2b3038;
+  --muted: #6b7280;
+  --log-text: #3d434e;
+
+  --online: #1f9d5b;
+  --maintenance: #c77700;
+  --checking: #2f4ce0;
+  --neterror: #d13438;
+  --idle: #8a8f98;
+
+  --accent: #2f4ce0;
+  --accent-hover: #2438b8;
+  --accent-soft: #e3e8fb;
+  --badge-text: #ffffff;
+  --warn-border: #f0d9a8;
 }
 
 * {
@@ -216,7 +248,7 @@ button.primary {
 }
 
 button.primary:hover:not(:disabled) {
-  background: #4d6bff;
+  background: var(--accent-hover);
 }
 
 button.link {
@@ -580,7 +612,7 @@ input[type="range"] {
 
 .preview-tag {
   color: var(--maintenance);
-  border: 1px solid #4a3a22;
+  border: 1px solid var(--warn-border);
   border-radius: 3px;
   padding: 0 5px;
   font-size: 10px;
@@ -626,7 +658,7 @@ input[type="range"] {
 }
 
 .mock-popup .mock-badge {
-  color: #0f1a12;
+  color: var(--badge-text);
   background: var(--online);
   padding: 1px 7px;
   border-radius: 9px;
