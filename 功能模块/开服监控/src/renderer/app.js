@@ -135,9 +135,7 @@ function applyState(payload) {
   $('statusText').style.color = style.color;
   $('statusText').textContent = style.text;
 
-  // 标题栏：图标与副标题跟随状态（对齐启动器的「图标 + 标题 + 副标题」结构）
-  const titleLogo = $('titlebarLogo');
-  if (titleLogo) titleLogo.src = `../../assets/icon-${displayKey}.png`;
+  // 标题栏：图标固定使用程序图标（随皮肤主色着色），副标题跟随监控状态
   const titleSub = $('titlebarSub');
   if (titleSub) titleSub.textContent = style.text;
 
@@ -165,26 +163,11 @@ function applyState(payload) {
   $('btnStart').disabled = payload.monitoring;
   $('btnStop').disabled = !payload.monitoring;
 
-  const settings = appState.settings || {};
-  const interval = payload.maintenanceActive
-    ? settings.intervalMaintenanceMs
-    : settings.intervalIdleMs;
-  if (payload.autoStopped) {
-    $('intervalInfo').textContent = '轮询 已停止';
-  } else {
-    $('intervalInfo').textContent = payload.monitoring
-      ? `轮询 ${Math.round(interval / 1000)} 秒`
-      : '轮询 —';
-  }
-
   updateChannelInfo(payload.enabledChannels || []);
 }
 
 function updateChannelInfo(channels) {
-  $('channelInfo').textContent = channels.length
-    ? `提醒 ${channels.join(' / ')}`
-    : '提醒 未启用';
-
+  // 页脚已改为只显示版本号，提醒渠道只在设置页提示，避免两处重复表达同一信息
   const hint = $('channelHint');
   if (!hint) return;
   if (channels.length === 0) {
@@ -747,6 +730,15 @@ async function changeSkin(skinId) {
   await api.invoke('settings:save', { settings: appState.settings, targets: appState.targets });
 }
 
+// 页脚版本号：数值来自程序包 package.json（主进程 app.getVersion()），此处只做展示
+function renderVersion(version) {
+  const el = $('appVersion');
+  if (!el) return;
+  const text = version ? String(version) : '未知';
+  el.textContent = `版本 ${text}`;
+  el.title = `版本 ${text}（与程序包 package.json 一致）`;
+}
+
 async function boot() {
   if (!api) {
     // 浏览器预览模式：用内置模拟数据驱动界面，便于零依赖查看 Demo
@@ -755,6 +747,7 @@ async function boot() {
   }
 
   const init = await api.invoke('app:get-init');
+  renderVersion(init.version);
   appState.settings = init.settings;
   applySkin(init.settings.skin || 'dark');
   appState.targets = init.targets;
@@ -875,6 +868,10 @@ const PREVIEW_SETTINGS = {
 };
 
 const PREVIEW_STATE_TEXT = { checking: '检测中', online: '已开服', maintenance: '维护中' };
+
+// 预览模式下没有主进程可读 package.json，这里给出与 package.json 一致的版本号；
+// scripts/check.js 会断言两者相同，避免预览与真实程序显示不同版本。
+const PREVIEW_VERSION = '0.0.0';
 
 function mountPreviewBanner() {
   // 刻意不插入顶部横幅：横幅会改变布局，使预览效果与真实程序界面不一致。
@@ -1119,6 +1116,7 @@ function createMockApi() {
     switch (channel) {
       case 'app:get-init':
         return {
+          version: PREVIEW_VERSION,
           settings,
           targets,
           servers,

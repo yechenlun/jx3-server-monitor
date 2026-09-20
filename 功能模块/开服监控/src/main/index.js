@@ -32,14 +32,27 @@ if (!hasExplicitUserDataDir) {
   app.setPath('userData', path.join(APP_ROOT, 'config', 'user-data'));
 }
 
-// 托盘图标五态
+// 托盘图标五态：与任务栏图标使用同一个图形（电源符号），只用颜色区分状态。
+// 图形由 scripts/gen-icon.js 生成。
 const ICON_FILES = {
-  idle: 'icon-idle.png',
-  checking: 'icon-checking.png',
-  maintenance: 'icon-maintenance.png',
-  online: 'icon-online.png',
-  netError: 'icon-neterror.png',
+  idle: 'tray-idle.png',
+  checking: 'tray-checking.png',
+  maintenance: 'tray-maintenance.png',
+  online: 'tray-online.png',
+  netError: 'tray-netError.png',
 };
+
+// 窗口与任务栏图标：标题栏、托盘、任务栏三处使用同一枚图标，避免多处图形不一致
+const APP_ICON_FILE = path.join(ASSETS_DIR, 'app-icon.png');
+const APP_ICON_ICO_FILE = path.join(ASSETS_DIR, 'app-icon.ico');
+
+/** 读取应用图标；文件缺失时退回空图标，不阻断启动 */
+function appIcon() {
+  for (const file of [APP_ICON_ICO_FILE, APP_ICON_FILE]) {
+    if (fs.existsSync(file)) return nativeImage.createFromPath(file);
+  }
+  return nativeImage.createEmpty();
+}
 
 // 运行期状态
 const runtime = {
@@ -269,6 +282,8 @@ function createMainWindow() {
     minWidth: 520,
     minHeight: 520,
     title: '剑网三 开服监控',
+    // 窗口与任务栏图标：与标题栏、托盘使用同一枚图标
+    icon: appIcon(),
     // 无系统边框 + 透明底，由页面自绘 14px 圆角与标题栏（对齐 DSH 启动器）
     frame: false,
     transparent: true,
@@ -592,6 +607,9 @@ function checkAbnormalOffline(target, snapshot) {
 
 function buildInitPayload() {
   return {
+    // 版本号的唯一来源是 package.json，由 Electron 的 app.getVersion() 读取，
+    // 界面只负责展示，不再各自维护一份版本字符串。
+    version: app.getVersion(),
     settings: getSettings(),
     targets: runtime.cfg ? runtime.cfg.targets : [],
     servers: runtime.servers,
@@ -849,6 +867,9 @@ function registerPowerEvents() {
 }
 
 function bootstrap() {
+  // Windows 任务栏按 AppUserModelID 归组并取图标；不设置时会显示 Electron 默认图标
+  app.setAppUserModelId('com.jx3.servermonitor');
+
   runtime.cfg = config.loadSettings();
   runtime.servers = config.loadServers();
 

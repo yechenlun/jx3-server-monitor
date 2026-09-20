@@ -38,4 +38,22 @@ for (const file of files) {
 }
 
 process.stdout.write(`\n共检查 ${files.length} 个文件，失败 ${failed} 个\n`);
+
+// 版本号一致性：版本号只有一个权威来源（package.json）。
+// 真实程序由主进程 app.getVersion() 读取，预览模式无法访问包信息，
+// 因此断言预览常量与 package.json 相同，避免两处版本显示漂移。
+const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+const appSource = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'app.js'), 'utf8');
+const versionMatch = appSource.match(/const PREVIEW_VERSION = '([^']+)'/);
+const previewVersion = versionMatch ? versionMatch[1] : null;
+
+if (previewVersion === pkg.version) {
+  process.stdout.write(`[通过] 版本号一致：package.json 与预览常量均为 ${pkg.version}\n`);
+} else {
+  failed += 1;
+  process.stdout.write(
+    `[失败] 版本号不一致：package.json = ${pkg.version}，app.js 预览常量 = ${previewVersion}\n`
+  );
+}
+
 process.exit(failed === 0 ? 0 : 1);

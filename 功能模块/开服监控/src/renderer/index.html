@@ -13,7 +13,8 @@
     <!-- ===================== 自绘标题栏（无系统边框，对齐 DSH 启动器） ===================== -->
     <header class="titlebar">
       <div class="titlebar-left">
-        <img class="titlebar-logo" id="titlebarLogo" src="../../assets/icon-idle.png" alt="">
+        <!-- 图标与窗口/任务栏/托盘同形，底色随皮肤主色变化，图形由 CSS 遮罩着色 -->
+        <span class="titlebar-logo" aria-hidden="true"></span>
         <div class="titlebar-text">
           <div class="titlebar-title">剑网三 开服监控</div>
           <div class="titlebar-sub" id="titlebarSub">正在准备…</div>
@@ -238,8 +239,7 @@
         <button class="tab" data-view="servers">区服管理</button>
       </div>
       <div class="footer-info">
-        <span id="intervalInfo">轮询 —</span>
-        <span id="channelInfo">提醒 —</span>
+        <span id="appVersion" title="版本号取自程序包 package.json，与安装包版本一致">版本 —</span>
       </div>
     </footer>
 

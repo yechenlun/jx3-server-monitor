@@ -225,10 +225,27 @@ html, body {
   min-width: 0;
 }
 
+/* 标题栏图标：与窗口/任务栏/托盘同一个图形（电源符号），
+   底色取当前皮肤主色、符号恒为白色，因此换任何皮肤都保持高对比、不糊在背景里 */
 .titlebar-logo {
+  position: relative;
   width: 30px;
   height: 30px;
   flex: 0 0 auto;
+  border-radius: 9px;
+  background: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent-hover), 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+.titlebar-logo::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #ffffff;
+  /* 白色符号由遮罩抠出，深浅皮肤下都不需要换图 */
+  -webkit-mask: url('../../assets/logo-mask.png') center / 64% 64% no-repeat;
+  mask: url('../../assets/logo-mask.png') center / 64% 64% no-repeat;
+  filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.45));
 }
 
 .titlebar-text {

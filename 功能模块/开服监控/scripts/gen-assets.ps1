@@ -1,6 +1,6 @@
-﻿# 生成程序所需的图标与提示音素材（可重复执行，覆盖同名文件）
-# 图标：5 个状态色的圆形 PNG，32×32
+﻿# 生成程序所需的提示音素材（可重复执行，覆盖同名文件）
 # 提示音：约 0.45 秒的双声短促提示音 WAV（16 位单声道 44100Hz）
+# 图标不在此生成，请运行：node scripts\gen-icon.js
 #
 # 用法：powershell -ExecutionPolicy Bypass -File scripts\gen-assets.ps1
 
@@ -13,35 +13,8 @@ New-Item -ItemType Directory -Path $assets -Force | Out-Null
 
 # ------------------------------ 图标 ------------------------------
 
-$icons = [ordered]@{
-    'icon-idle.png'        = '#8A8A8A'   # 未监控
-    'icon-checking.png'    = '#3B7DD8'   # 检测中
-    'icon-maintenance.png' = '#D9822B'   # 维护中
-    'icon-online.png'      = '#2E9E5B'   # 已开服
-    'icon-neterror.png'    = '#C0392B'   # 本机网络异常
-}
-
-foreach ($name in $icons.Keys) {
-    $color = [System.Drawing.ColorTranslator]::FromHtml($icons[$name])
-    $bmp = New-Object System.Drawing.Bitmap 32, 32
-    $graphics = [System.Drawing.Graphics]::FromImage($bmp)
-    $graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
-    $graphics.Clear([System.Drawing.Color]::Transparent)
-
-    $brush = New-Object System.Drawing.SolidBrush $color
-    $graphics.FillEllipse($brush, 3, 3, 26, 26)
-
-    $penColor = [System.Drawing.Color]::FromArgb(235, 255, 255, 255)
-    $pen = New-Object System.Drawing.Pen $penColor, 2
-    $graphics.DrawEllipse($pen, 3, 3, 26, 26)
-
-    $graphics.Dispose()
-    $bmp.Save((Join-Path $assets $name), [System.Drawing.Imaging.ImageFormat]::Png)
-    $bmp.Dispose()
-    $brush.Dispose()
-    $pen.Dispose()
-    Write-Host "已生成图标 $name"
-}
+# 图标已迁移到 scripts\gen-icon.js（纯 Node 实现，可同时产出 PNG、ICO 与标题栏遮罩，
+# 且不受 PowerShell 编码影响）。本脚本不再生成图标，避免同一批素材两处维护。
 
 # ------------------------------ 提示音 ------------------------------
 
