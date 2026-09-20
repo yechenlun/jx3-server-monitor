@@ -21,6 +21,11 @@ const APP_ROOT = config.APP_ROOT;
 const ASSETS_DIR = path.join(APP_ROOT, 'assets');
 const SOUND_FILE = path.join(ASSETS_DIR, 'alert.wav');
 
+// 把 Electron 的用户数据目录固定到程序目录内。
+// 默认会落在 C 盘的 %APPDATA%\<应用名>，违反「所有文件只写 D 盘」的存储规则；
+// 必须在 app ready 之前设置才生效。
+app.setPath('userData', path.join(APP_ROOT, 'config', 'user-data'));
+
 // 托盘图标五态
 const ICON_FILES = {
   idle: 'icon-idle.png',

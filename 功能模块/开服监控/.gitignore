@@ -5,6 +5,7 @@ node_modules/
 config/monitor.json
 config/monitor.json.bak
 config/servers.json
+config/user-data/
 日志/*.log
 日志/*.jsonl
 
