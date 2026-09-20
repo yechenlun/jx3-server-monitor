@@ -1,18 +1,36 @@
-/* 剑网三开服监控 —— 主窗口样式（深色主题） */
+/* 剑网三开服监控 —— 主窗口样式
+   视觉规范对齐 DSH 启动器（D:\DSH\launcher\DSH.Launcher.ps1 的 XAML 调色板）：
+     · 字体 Microsoft YaHei UI；日志用 Consolas
+     · 窗口底 #0F1116、卡片 #14161C、次级面板 #191C24、控件底 #232833、悬浮 #2E3546
+     · 描边：卡片 #262A34 / 面板 #232833
+     · 主色 #3B5BFF；正文 #E9ECF2、次要 #8B93A7、日志正文 #B9C0D0
+     · 圆角：按钮 8、卡片 10
+     · 状态语义色：正常 #2FBF71 / 警告 #F5A623 / 错误 #E5484D / 未知 #6B7280 */
 
 :root {
-  --bg: #14161c;
-  --panel: #1b1f27;
-  --panel-2: #202632;
-  --border: #2a3040;
+  --bg: #0f1116;            /* 窗口底（启动器的日志区底色） */
+  --panel: #14161c;         /* 卡片 */
+  --panel-2: #232833;       /* 控件底 */
+  --panel-3: #191c24;       /* 次级面板 */
+  --hover: #2e3546;         /* 控件悬浮 */
+  --border: #262a34;        /* 卡片描边 */
+  --border-soft: #232833;   /* 面板描边 */
+
   --text: #e9ecf2;
-  --muted: #8a93a6;
-  --online: #2e9e5b;
-  --maintenance: #d9822b;
-  --checking: #3b7dd8;
-  --neterror: #c0392b;
-  --idle: #8a8a8a;
-  --accent: #3b7dd8;
+  --text-soft: #dce3f5;
+  --muted: #8b93a7;
+  --log-text: #b9c0d0;
+
+  --online: #2fbf71;        /* 已开服 */
+  --maintenance: #f5a623;   /* 维护中 */
+  --checking: #3b5bff;      /* 检测中 */
+  --neterror: #e5484d;      /* 本机网络异常 */
+  --idle: #6b7280;          /* 未监控 */
+
+  --accent: #3b5bff;
+  --accent-soft: #1e2740;
+  --radius-card: 10px;
+  --radius-ctrl: 8px;
 }
 
 * {
@@ -25,7 +43,7 @@ html, body {
   height: 100%;
   background: var(--bg);
   color: var(--text);
-  font-family: "Microsoft YaHei", "微软雅黑", system-ui, sans-serif;
+  font-family: "Microsoft YaHei UI", "Microsoft YaHei", "微软雅黑", system-ui, sans-serif;
   font-size: 13px;
   overflow: hidden;
 }
@@ -42,9 +60,9 @@ html, body {
   display: flex;
   align-items: flex-end;
   gap: 10px;
-  padding: 10px 12px;
+  padding: 10px 14px;
   background: var(--panel);
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--border-soft);
   flex-wrap: wrap;
 }
 
@@ -62,16 +80,21 @@ html, body {
 select, input[type="text"], input[type="number"], input[type="time"] {
   background: var(--panel-2);
   color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  padding: 4px 6px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-ctrl);
+  padding: 5px 8px;
   font-size: 12px;
   font-family: inherit;
   outline: none;
 }
 
+select:hover, input:hover {
+  background: var(--hover);
+}
+
 select:focus, input:focus {
   border-color: var(--accent);
+  background: var(--panel-2);
 }
 
 .target-ip {
@@ -79,7 +102,7 @@ select:focus, input:focus {
   min-width: 120px;
   font-size: 12px;
   color: var(--muted);
-  padding-bottom: 5px;
+  padding-bottom: 6px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -91,19 +114,21 @@ select:focus, input:focus {
   padding-bottom: 1px;
 }
 
+/* 按钮：沿用启动器的 FlatButton —— 无边框、圆角 8、悬浮只换背景色 */
+
 button {
   background: var(--panel-2);
   color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  padding: 5px 12px;
+  border: none;
+  border-radius: var(--radius-ctrl);
+  padding: 6px 14px;
   font-size: 12px;
   font-family: inherit;
   cursor: pointer;
 }
 
 button:hover:not(:disabled) {
-  border-color: var(--accent);
+  background: var(--hover);
 }
 
 button:disabled {
@@ -113,18 +138,21 @@ button:disabled {
 
 button.primary {
   background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
+  color: #ffffff;
+}
+
+button.primary:hover:not(:disabled) {
+  background: #4d6bff;
 }
 
 button.link {
   background: transparent;
-  border: none;
   color: var(--muted);
   padding: 2px 6px;
 }
 
 button.link:hover {
+  background: transparent;
   color: var(--text);
 }
 
@@ -134,7 +162,7 @@ button.link:hover {
   display: none;
   flex: 1;
   overflow-y: auto;
-  padding: 12px;
+  padding: 14px;
 }
 
 .view.active {
@@ -146,8 +174,8 @@ button.link:hover {
 .status-card {
   background: var(--panel);
   border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 16px;
+  border-radius: var(--radius-card);
+  padding: 18px;
   text-align: center;
   margin-bottom: 12px;
 }
@@ -191,8 +219,8 @@ button.link:hover {
 .metric {
   background: var(--panel);
   border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 8px 10px;
+  border-radius: var(--radius-card);
+  padding: 9px 12px;
   display: flex;
   justify-content: space-between;
   align-items: baseline;
@@ -214,58 +242,64 @@ button.link:hover {
 .log-panel {
   background: var(--panel);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-card);
   display: flex;
   flex-direction: column;
   min-height: 180px;
+  overflow: hidden;
 }
 
 .log-head {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 8px 10px;
-  border-bottom: 1px solid var(--border);
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border-soft);
   font-size: 12px;
   color: var(--muted);
 }
 
+/* 日志正文区：与启动器一致，用最深的底色 + 等宽字体 */
 .log-list {
   list-style: none;
   overflow-y: auto;
   max-height: 300px;
-  padding: 4px 0;
+  padding: 6px 0;
+  background: var(--bg);
 }
 
 .log-list li {
   display: flex;
   gap: 8px;
-  padding: 3px 10px;
-  font-size: 12px;
-  line-height: 1.5;
+  padding: 2px 12px;
+  font-size: 11.5px;
+  line-height: 17px;
 }
 
 .log-list li .time {
   color: var(--muted);
   flex: 0 0 62px;
+  font-family: Consolas, "Microsoft YaHei UI", monospace;
 }
 
 .log-list li .text {
   flex: 1;
   word-break: break-all;
+  font-family: Consolas, "Microsoft YaHei UI", monospace;
+  color: var(--log-text);
 }
 
-.log-list li.level-warn .text { color: #e0a94b; }
-.log-list li.level-error .text { color: #e06b5a; }
-.log-list li.level-state .text { color: #63c98a; font-weight: 600; }
+.log-list li.level-warn .text { color: var(--maintenance); }
+.log-list li.level-error .text { color: var(--neterror); }
+.log-list li.level-state .text { color: var(--online); font-weight: 600; }
 
 /* ------------------------- 表单 ------------------------- */
 
 fieldset {
   background: var(--panel);
   border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 10px 12px 12px;
+  border-radius: var(--radius-card);
+  padding: 10px 14px 12px;
   margin-bottom: 12px;
 }
 
@@ -311,7 +345,7 @@ label.check input[type="checkbox"] {
 .indent {
   margin: 2px 0 8px 22px;
   padding-left: 10px;
-  border-left: 2px solid var(--border);
+  border-left: 2px solid var(--border-soft);
 }
 
 .indent button {
@@ -364,7 +398,7 @@ input[type="range"] {
 }
 
 .hint.warn {
-  color: #e0a94b;
+  color: var(--maintenance);
 }
 
 /* ------------------------- 表格 ------------------------- */
@@ -372,7 +406,7 @@ input[type="range"] {
 .table-wrap {
   background: var(--panel);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-card);
   overflow: auto;
   max-height: 420px;
 }
@@ -385,16 +419,16 @@ input[type="range"] {
 
 .server-table th,
 .server-table td {
-  padding: 6px 8px;
+  padding: 7px 10px;
   text-align: left;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--border-soft);
   white-space: nowrap;
 }
 
 .server-table th {
   position: sticky;
   top: 0;
-  background: var(--panel-2);
+  background: var(--panel-3);
   color: var(--muted);
   font-weight: normal;
   z-index: 1;
@@ -414,9 +448,9 @@ input[type="range"] {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 6px 12px;
+  padding: 8px 14px;
   background: var(--panel);
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--border-soft);
   gap: 10px;
 }
 
@@ -427,19 +461,18 @@ input[type="range"] {
 
 .tab {
   background: transparent;
-  border: 1px solid transparent;
   color: var(--muted);
-  padding: 4px 12px;
+  padding: 5px 14px;
 }
 
 .tab:hover {
+  background: var(--panel-2);
   color: var(--text);
 }
 
 .tab.active {
-  background: var(--panel-2);
-  border-color: var(--border);
-  color: var(--text);
+  background: var(--accent-soft);
+  color: var(--text-soft);
 }
 
 .footer-info {
@@ -457,12 +490,12 @@ input[type="range"] {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #333b4d;
+  background: var(--panel-2);
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #43506a;
+  background: var(--hover);
 }
 
 ::-webkit-scrollbar-track {
@@ -472,8 +505,8 @@ input[type="range"] {
 /* ------------------------- 预览模式的低调标记 ------------------------- */
 
 .preview-tag {
-  color: #e0b64b;
-  border: 1px solid #6b551f;
+  color: var(--maintenance);
+  border: 1px solid #4a3a22;
   border-radius: 3px;
   padding: 0 5px;
   font-size: 10px;
@@ -497,10 +530,10 @@ input[type="range"] {
 .mock-popup {
   width: 300px;
   padding: 10px 12px;
-  background: #14161c;
-  border: 1px solid #2a3040;
+  background: var(--panel);
+  border: 1px solid var(--border);
   border-left: 4px solid var(--online);
-  border-radius: 8px;
+  border-radius: var(--radius-card);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
   color: var(--text);
   animation: mock-slide-in 200ms ease-out both;
