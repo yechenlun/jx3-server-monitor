@@ -56,7 +56,7 @@
 
     <!-- ===================== 视图一：运行 ===================== -->
     <section id="view-run" class="view active">
-      <!-- 状态与指标同列等高：状态作为列表的第一行，不再是独立的大卡片 -->
+      <!-- 指标区：左列状态纵向跨满，右列四个指标各占一行，两列等宽、文字统一 15px -->
       <div class="metrics">
         <div class="metric metric-status">
           <span class="metric-label status-label">
@@ -65,21 +65,23 @@
           </span>
           <span class="metric-value status-sub" id="statusSub">选择区服后点击「开始监控」</span>
         </div>
-        <div class="metric">
-          <span class="metric-label">登录网关延时</span>
-          <span class="metric-value" id="metricLatency">—</span>
-        </div>
-        <div class="metric">
-          <span class="metric-label">最近检测</span>
-          <span class="metric-value" id="metricLastCheck">—</span>
-        </div>
-        <div class="metric">
-          <span class="metric-label">连续在线 / 离线</span>
-          <span class="metric-value" id="metricStreak">—</span>
-        </div>
-        <div class="metric">
-          <span class="metric-label">监控时长</span>
-          <span class="metric-value" id="metricUptime">—</span>
+        <div class="metric-group">
+          <div class="metric">
+            <span class="metric-label">登录网关延时</span>
+            <span class="metric-value" id="metricLatency">—</span>
+          </div>
+          <div class="metric">
+            <span class="metric-label">最近检测</span>
+            <span class="metric-value" id="metricLastCheck">—</span>
+          </div>
+          <div class="metric">
+            <span class="metric-label">连续在线 / 离线</span>
+            <span class="metric-value" id="metricStreak">—</span>
+          </div>
+          <div class="metric">
+            <span class="metric-label">监控时长</span>
+            <span class="metric-value" id="metricUptime">—</span>
+          </div>
         </div>
       </div>
 
