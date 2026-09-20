@@ -15,3 +15,6 @@ config/user-data/
 
 # 冒烟测试的独立用户数据目录
 .smoke-data/
+
+# 打包过程的临时目录（scripts/build.js 每次自动清理）
+.build-tmp/
