@@ -1,6 +1,6 @@
 {
   "name": "jx3-server-monitor",
-  "version": "1.1.0",
+  "version": "1.0.1",
   "private": true,
   "description": "剑网三开服监控 —— 周期探测区服登录网关端口，开服时按勾选的提醒方式通知",
   "main": "src/main/index.js",

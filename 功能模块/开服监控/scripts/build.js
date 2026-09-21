@@ -44,9 +44,10 @@ function findElectronZipDir(cacheRoot, version, platform, arch) {
 }
 
 const ELECTRON_ZIP_DIR = findElectronZipDir(ELECTRON_CACHE, ELECTRON_VERSION, 'win32', 'x64');
-// 1.0.0 → 1.0，用于产物目录名与展示
-const SHORT_VERSION = VERSION.split('.').slice(0, 2).join('.');
-const FINAL_DIR = path.join(OUT_ROOT, `${APP_NAME}_正式版v${SHORT_VERSION}`);
+// 产物目录名用完整版本号。
+// 本项目约定「每次更新只递增最后一位（补丁位）」，若沿用两位简写，
+// 1.0.0 与 1.0.1 会生成同名目录而互相覆盖。
+const FINAL_DIR = path.join(OUT_ROOT, `${APP_NAME}_正式版v${VERSION}`);
 
 // 不进包的内容：源码与 assets 之外的一切。
 // 特别说明两处：
@@ -70,7 +71,7 @@ const IGNORE = [
 ];
 
 // 随产物一起交付的使用说明
-const USAGE_TEXT = `${APP_NAME} v${SHORT_VERSION}（正式版）
+const USAGE_TEXT = `${APP_NAME} v${VERSION}（正式版）
 
 【启动】
 双击本目录下的「${APP_NAME}.exe」即可运行，无需安装。
