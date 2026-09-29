@@ -21,6 +21,8 @@
         </div>
       </div>
       <div class="titlebar-tools">
+        <!-- 窗口置顶开关：开启后窗口始终浮在其他窗口之上（状态用主色高亮表示） -->
+        <button class="tool-btn" id="btnPin" title="窗口置顶：关闭">置顶</button>
         <button class="tool-btn" id="btnSkin" title="更换皮肤">
           <span class="skin-swatch" id="skinSwatch"></span>
           皮肤
@@ -172,9 +174,14 @@
         </label>
 
         <label class="check"><input type="checkbox" id="ntLaunchGame"> 开服后自动启动游戏（不做自动登录）</label>
-        <label class="row">游戏启动器路径
-          <input type="text" id="setGamePath">
-        </label>
+        <div class="indent">
+          <label class="row">游戏启动器路径
+            <span class="path-picker">
+              <input type="text" id="setGamePath" readonly placeholder="点右侧按钮选择">
+              <button id="btnPickGame" title="浏览并选择游戏启动器">选择…</button>
+            </span>
+          </label>
+        </div>
 
         <p class="hint" id="channelHint"></p>
       </fieldset>

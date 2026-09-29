@@ -328,6 +328,12 @@ function createMainWindow() {
   });
 
   mainWindow.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
+
+  // 按设置恢复窗口置顶（标题栏「置顶」开关的状态）
+  if (getSettings().alwaysOnTop === true) {
+    mainWindow.setAlwaysOnTop(true);
+  }
+
   mainWindow.once('ready-to-show', () => mainWindow.show());
 
   // Alt+F4 与标题栏「✕」行为一致，都遵循窗口按钮设置
@@ -706,6 +712,32 @@ function registerIpc() {
   ipcMain.handle('window:close', () => {
     applyCloseAction();
     return { ok: true };
+  });
+
+  // 标题栏「置顶」开关：开启后窗口浮在其他窗口之上
+  ipcMain.handle('window:set-topmost', (_event, payload) => {
+    const enabled = Boolean(payload && payload.enabled === true);
+    if (!mainWindow || mainWindow.isDestroyed()) {
+      return { ok: false, error: '窗口尚未就绪' };
+    }
+    mainWindow.setAlwaysOnTop(enabled);
+    if (runtime.cfg && runtime.cfg.settings) runtime.cfg.settings.alwaysOnTop = enabled;
+    if (logger) logger.info(enabled ? '窗口已置顶' : '已取消窗口置顶');
+    return { ok: true, enabled: mainWindow.isAlwaysOnTop() };
+  });
+
+  // 通用文件选择对话框：供「游戏启动器路径」等场景复用
+  ipcMain.handle('app:pick-file', async (_event, payload) => {
+    const options = payload || {};
+    const result = await dialog.showOpenDialog(mainWindow, {
+      title: options.title || '选择文件',
+      filters: Array.isArray(options.filters) ? options.filters : undefined,
+      properties: ['openFile'],
+    });
+    if (result.canceled || result.filePaths.length === 0) {
+      return { ok: false, canceled: true };
+    }
+    return { ok: true, path: result.filePaths[0] };
   });
 
   ipcMain.handle('monitor:start', (_event, payload) => {

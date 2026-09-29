@@ -23,6 +23,8 @@ const INVOKE_CHANNELS = [
   'notify:preview-popup',
   'window:minimize',
   'window:close',
+  'window:set-topmost',
+  'app:pick-file',
 ];
 
 function subscribe(channel, callback) {

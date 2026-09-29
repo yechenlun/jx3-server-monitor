@@ -289,6 +289,7 @@ function fillSettingsForm() {
 
   $('setAutoStart').checked = settings.autoStart === true;
   renderWindowActionSettings();
+  renderPinButton();
 
   renderWeekdays(maintenance.days || []);
   fillVoiceOptions(voice.voiceName || '');
@@ -617,6 +618,15 @@ async function persistSettings() {
   await api.invoke('settings:save', { settings: appState.settings, targets: appState.targets });
 }
 
+/** 标题栏「置顶」按钮：开启时主色高亮，关闭时与普通工具按钮一致 */
+function renderPinButton() {
+  const button = $('btnPin');
+  if (!button) return;
+  const on = appState.settings && appState.settings.alwaysOnTop === true;
+  button.classList.toggle('active', on);
+  button.title = on ? '窗口置顶：已开启（点击关闭）' : '窗口置顶：已关闭（点击开启）';
+}
+
 function toggleMonitoring(serverId, enabled) {
   const server = findServer(serverId);
   if (!server) return;
@@ -712,6 +722,38 @@ function bindEvents() {
   });
   $('btnClose').addEventListener('click', () => {
     api.invoke('window:close').catch(() => {});
+  });
+
+  // 窗口置顶开关（标题栏）：点击切换，状态用主色高亮表示，改动立即生效并落盘
+  $('btnPin').addEventListener('click', async () => {
+    const next = !(appState.settings && appState.settings.alwaysOnTop === true);
+    appState.settings.alwaysOnTop = next;
+    renderPinButton();
+    const result = await api.invoke('window:set-topmost', { enabled: next });
+    if (result && result.ok === false) {
+      // 主进程拒绝时回滚界面状态，避免"看起来开了其实没开"
+      appState.settings.alwaysOnTop = !next;
+      renderPinButton();
+      setHint('saveHint', result.error || '窗口置顶切换失败', true);
+      return;
+    }
+    await persistSettings();
+    setHint('saveHint', next ? '窗口已置顶' : '已取消窗口置顶', false);
+  });
+
+  // 选择游戏启动器路径（文件对话框由主进程弹出）
+  $('btnPickGame').addEventListener('click', async () => {
+    const result = await api.invoke('app:pick-file', {
+      title: '选择游戏启动器',
+      filters: [
+        { name: '可执行文件', extensions: ['exe', 'lnk', 'bat', 'cmd'] },
+        { name: '全部文件', extensions: ['*'] },
+      ],
+    });
+    if (result && result.ok && result.path) {
+      $('setGamePath').value = result.path;
+      setHint('saveHint', '已选择游戏启动器路径，点「保存设置」后生效', false);
+    }
   });
 
   // 皮肤菜单（标题栏）：按钮开合面板，点击面板外收起
@@ -1058,6 +1100,7 @@ const PREVIEW_SETTINGS = {
   autoStart: false,
   minimizeAction: 'tray',
   closeAction: 'quit',
+  alwaysOnTop: false,
 };
 
 const PREVIEW_STATE_TEXT = { checking: '检测中', online: '已开服', maintenance: '维护中' };
@@ -1419,6 +1462,14 @@ function createMockApi() {
       case 'window:close':
         emitLog('info', '窗口控制按钮只在桌面程序中生效（浏览器预览没有独立窗口）');
         return { ok: false, error: '浏览器预览模式不支持窗口控制' };
+
+      case 'window:set-topmost':
+        // 预览模式没有真实窗口可以置顶，但要返回成功，否则界面状态会误回滚
+        return { ok: true, enabled: payload && payload.enabled === true };
+
+      case 'app:pick-file':
+        emitLog('info', '文件选择只在桌面程序中生效（浏览器预览无法打开系统对话框）');
+        return { ok: false, error: '浏览器预览模式不支持文件选择' };
 
       case 'serverlist:import':
       case 'serverlist:export':

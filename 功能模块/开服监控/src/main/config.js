@@ -69,6 +69,7 @@ const DEFAULT_SETTINGS = {
     // 标题栏窗口按钮的行为，可在「设置 → 通用」里切换
     minimizeAction: 'tray',    // 「—」：tray 最小化到托盘 | taskbar 最小化到任务栏
     closeAction: 'quit',       // 「✕」：quit 直接退出程序 | tray 最小化到托盘
+    alwaysOnTop: false,        // 窗口置顶（标题栏「置顶」开关）
     // 历史字段：仅为兼容既有配置文件保留，程序已不再读取
     closeToTray: true,
   },

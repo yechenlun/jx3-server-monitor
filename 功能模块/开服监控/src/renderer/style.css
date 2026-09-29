@@ -316,6 +316,30 @@ html, body {
   background: var(--hover);
 }
 
+/* 工具按钮的「已开启」态：用主色高亮表示，关闭时与其它工具按钮一致 */
+.tool-btn.active {
+  color: #ffffff;
+  background: var(--accent);
+}
+
+.tool-btn.active:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+/* 路径选择：只读输入框 + 「选择…」按钮 */
+.path-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+.path-picker button {
+  padding: 5px 10px;
+  font-size: 12px;
+  flex: 0 0 auto;
+}
+
 /* 当前皮肤的三色预览点 */
 .skin-swatch {
   display: inline-flex;

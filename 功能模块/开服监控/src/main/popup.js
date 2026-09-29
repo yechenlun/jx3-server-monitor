@@ -77,16 +77,30 @@ class CornerPopupManager {
       try { win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: false }); } catch (err) { /* 忽略 */ }
     }
 
-    const item = { win, timer: null, targetId: payload.targetId, display, payload };
+    const item = { win, timer: null, targetId: payload.targetId, display, payload, shown: false };
     this.items.push(item);
+
+    // 显示动作只执行一次；页面加载完成或兜底超时，谁先到算谁
+    const reveal = () => {
+      if (win.isDestroyed() || item.shown) return;
+      item.shown = true;
+      this._relayout();
+      win.showInactive(); // 关键：不激活窗口地显示
+      if (this.deps.onLog) {
+        const ping = payload.ping == null ? '延时未知' : `${payload.ping} 毫秒`;
+        this.deps.onLog('info', `右下角弹窗已显示：${payload.server}（${ping}）`);
+      }
+    };
 
     win.loadFile(path.join(__dirname, '..', 'popup', 'popup.html'));
     win.webContents.once('did-finish-load', () => {
       if (win.isDestroyed()) return;
       win.webContents.send('popup:data', payload);
-      this._relayout();
-      win.showInactive(); // 关键：不激活窗口地显示
+      reveal();
     });
+    // 兜底：页面加载异常时也要把窗口显示出来，
+    // 否则表现为「开服了但弹窗不出现」且无迹可循（原先只依赖 did-finish-load）
+    setTimeout(reveal, 1200);
 
     win.on('closed', () => {
       const index = this.items.indexOf(item);
