@@ -541,6 +541,28 @@ button.link:hover {
   max-height: none; /* 高度改由 flex 撑满，不再写死 300px */
 }
 
+/* 设置页：表单区自己滚动，底部「保存设置 / 打开日志目录」固定不随滚动 */
+#view-settings.active {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-bottom: 0;
+}
+
+#view-settings .view-scroll {
+  flex: 1 1 auto;
+  min-height: 0;   /* 与日志区同理：不写就会撑破外层、固定按钮失效 */
+  overflow-y: auto;
+}
+
+#view-settings .panel-actions {
+  flex: 0 0 auto;
+  margin-bottom: 0;
+  padding: 10px 0 14px;
+  border-top: 1px solid var(--border-soft);
+  background: var(--bg);
+}
+
 /* ------------------------- 状态与指标（左右两列） ------------------------- */
 
 /* 左列是状态块，纵向跨满右列四行的高度、内容垂直居中；

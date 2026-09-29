@@ -14,7 +14,7 @@ const { ServerStateMachine, ServerState, StateEvent, STATE_TEXT } = require('./s
 const { Scheduler, isMaintenanceNow } = require('./scheduler');
 const { CornerPopupManager } = require('./popup');
 const voice = require('./voice');
-const { Notifier, enabledChannels } = require('./notify');
+const { Notifier, enabledChannels, renderTemplate } = require('./notify');
 const serverlist = require('./serverlist');
 
 const APP_ROOT = config.APP_ROOT;
@@ -604,6 +604,26 @@ function applyAutoStart() {
   }
 }
 
+/**
+ * 「立即检测」专用：手动点检测并判定为「已开服」时，单独播报一次语音。
+ * 只在「之前已经提醒过」的情况下调用，避免与 handleOutcome 的首次提醒重复。
+ */
+async function speakOpenedNotice(target) {
+  try {
+    const voiceOptions = getSettings().voice || {};
+    const text = renderTemplate(voiceOptions.template, { server: target.name, ping: null });
+    const result = await voice.speak(text, voiceOptions);
+    if (result && result.ok) {
+      if (logger) logger.info(`立即检测到 ${target.name} 已开服，已语音播报：${text}`);
+    } else if (logger) {
+      logger.warn(`立即检测语音播报失败：${(result && result.error) || '未知原因'}`);
+    }
+  } catch (err) {
+    // 语音失败不得影响检测流程本身
+    if (logger) logger.warn(`立即检测语音播报异常：${err.message}`);
+  }
+}
+
 /** 附带动作：按设置拉起游戏启动器（不做自动登录） */
 function launchGameIfNeeded(target) {
   const notify = getSettings().notify || {};
@@ -626,25 +646,25 @@ function launchGameIfNeeded(target) {
   }
 }
 
-/** 可选：N 分钟后重复提醒一次（默认 0 = 不重复） */
+/** 可选：N 秒后重复提醒一次（默认 0 = 不重复） */
 function scheduleRepeatAlert(target, payload) {
-  const minutes = Number(getSettings().repeatAlertMinutes) || 0;
-  if (minutes <= 0) return;
+  const repeatMs = Number(getSettings().repeatAlertMs) || 0;
+  if (repeatMs <= 0) return;
   setTimeout(() => {
     if (runtime.quitting) return;
     // 若期间已转为维护中，则不再重复提醒
     const machine = runtime.machines.get(target.id);
     if (!machine || machine.state !== ServerState.ONLINE) return;
     void notifier.alert(payload);
-    if (logger) logger.info(`${target.name} 重复提醒一次（间隔 ${minutes} 分钟）`);
-  }, minutes * 60 * 1000);
+    if (logger) logger.info(`${target.name} 重复提醒一次（间隔 ${Math.round(repeatMs / 1000)} 秒）`);
+  }, repeatMs);
 }
 
 /** 维护时段外的长时间离线：升级为异常离线告警 */
 function checkAbnormalOffline(target, snapshot) {
   const settings = getSettings();
   const maintenance = settings.maintenance || {};
-  const thresholdMs = (Number(maintenance.abnormalOfflineMinutes) || 30) * 60 * 1000;
+  const thresholdMs = Number(maintenance.abnormalOfflineMs) || 30 * 60 * 1000;
 
   const offline = snapshot.state === ServerState.MAINTENANCE && snapshot.networkOk;
   if (!offline) {
@@ -720,10 +740,19 @@ function registerIpc() {
     if (!mainWindow || mainWindow.isDestroyed()) {
       return { ok: false, error: '窗口尚未就绪' };
     }
+
     mainWindow.setAlwaysOnTop(enabled);
-    if (runtime.cfg && runtime.cfg.settings) runtime.cfg.settings.alwaysOnTop = enabled;
-    if (logger) logger.info(enabled ? '窗口已置顶' : '已取消窗口置顶');
-    return { ok: true, enabled: mainWindow.isAlwaysOnTop() };
+    // 透明无边框窗口在 Windows 上偶发首次设置未立即生效：读回确认一次。
+    // 必须如实返回"窗口的真实状态"，界面以它为准，否则会出现
+    //「按钮亮了但窗口其实没置顶」或反过来的不一致。
+    if (mainWindow.isAlwaysOnTop() !== enabled) {
+      mainWindow.setAlwaysOnTop(enabled);
+    }
+
+    const actual = mainWindow.isAlwaysOnTop();
+    if (runtime.cfg && runtime.cfg.settings) runtime.cfg.settings.alwaysOnTop = actual;
+    if (logger) logger.info(actual ? '窗口已置顶' : '已取消窗口置顶');
+    return { ok: true, enabled: actual };
   });
 
   // 通用文件选择对话框：供「游戏启动器路径」等场景复用
@@ -754,8 +783,19 @@ function registerIpc() {
   ipcMain.handle('monitor:probe-once', async (_event, payload) => {
     const target = findTarget(payload && payload.targetId);
     if (!target) return { ok: false, error: '未找到该区服' };
+
+    // 判断本次探测前是否已经处于「已开服」：
+    // 若尚未开服，handleOutcome 会正常触发一次完整提醒（含语音）；
+    // 若已开服，alerted 已置位、handleOutcome 不会再播，此时给手动检测补一次语音反馈。
+    const machine = runtime.machines.get(target.id);
+    const alreadyAlerted = machine ? machine.alerted === true : false;
+
     const outcome = await runProbeFor(target);
     handleOutcome(target, outcome);
+
+    if (outcome.result === 'online' && alreadyAlerted) {
+      void speakOpenedNotice(target);
+    }
     return { ok: true, outcome, state: statePayload() };
   });
 

@@ -97,14 +97,15 @@
     </section>
 
     <!-- ===================== 视图二：设置 ===================== -->
-    <section id="view-settings" class="view">
-      <fieldset>
+    <section id="view-settings" class="view view-settings">
+      <div class="view-scroll">
+        <fieldset>
         <legend>探测参数</legend>
-        <label class="row">连接超时（毫秒）
-          <input type="number" id="setProbeTimeout" min="500" max="10000" step="100">
+        <label class="row">连接超时（秒）
+          <input type="number" id="setProbeTimeout" min="1" max="10" step="1">
         </label>
-        <label class="row">等待报文（毫秒）
-          <input type="number" id="setDataWait" min="200" max="5000" step="100">
+        <label class="row">等待报文（秒）
+          <input type="number" id="setDataWait" min="1" max="5" step="1">
         </label>
         <label class="row">并发上限
           <input type="number" id="setMaxConcurrent" min="1" max="16">
@@ -121,18 +122,18 @@
 
       <fieldset>
         <legend>探测节奏</legend>
-        <label class="row">维护时段内（毫秒）
-          <input type="number" id="setIntervalMaintenance" min="1000" max="60000" step="500">
+        <label class="row">维护时段内（秒）
+          <input type="number" id="setIntervalMaintenance" min="1" max="60" step="1">
         </label>
-        <label class="row">维护时段外（毫秒）
-          <input type="number" id="setIntervalIdle" min="1000" max="60000" step="500">
+        <label class="row">维护时段外（秒）
+          <input type="number" id="setIntervalIdle" min="1" max="60" step="1">
         </label>
         <label class="check"><input type="checkbox" id="setStopOnOnline"> 监控到「已开服」后自动停止监控（推荐）</label>
-        <label class="row">不自动停止时的保活间隔（毫秒，0 表示关闭）
-          <input type="number" id="setIntervalOnline" min="0" max="300000" step="1000">
+        <label class="row">不自动停止时的保活间隔（秒，0 表示关闭）
+          <input type="number" id="setIntervalOnline" min="0" max="300" step="1">
         </label>
-        <label class="row">网络异常重试（毫秒）
-          <input type="number" id="setIntervalNetError" min="5000" max="60000" step="1000">
+        <label class="row">网络异常重试（秒）
+          <input type="number" id="setIntervalNetError" min="5" max="60" step="1">
         </label>
       </fieldset>
 
@@ -158,8 +159,8 @@
 
         <label class="check"><input type="checkbox" id="ntCornerPopup"> 右下角弹窗</label>
         <div class="indent">
-          <label class="row">停留时长（毫秒）
-            <input type="number" id="setPopupDuration" min="3000" max="30000" step="500">
+          <label class="row">停留时长（秒）
+            <input type="number" id="setPopupDuration" min="3" max="30" step="1">
           </label>
           <label class="row">最大堆叠数
             <input type="number" id="setPopupStack" min="1" max="8">
@@ -169,8 +170,8 @@
 
         <label class="check"><input type="checkbox" id="ntTopmost"> 窗口置顶弹窗</label>
 
-        <label class="row">重复提醒间隔（分钟，0 表示不重复）
-          <input type="number" id="setRepeatAlert" min="0" max="60">
+        <label class="row">重复提醒间隔（秒，0 表示不重复）
+          <input type="number" id="setRepeatAlert" min="0" max="3600" step="1">
         </label>
 
         <label class="check"><input type="checkbox" id="ntLaunchGame"> 开服后自动启动游戏（不做自动登录）</label>
@@ -199,8 +200,8 @@
           <label class="row">结束
             <input type="time" id="setMaintEnd">
           </label>
-          <label class="row">时段外离线多久升级为异常告警（分钟）
-            <input type="number" id="setMaintAbnormal" min="5" max="240">
+          <label class="row">时段外离线多久升级为异常告警（秒）
+            <input type="number" id="setMaintAbnormal" min="60" max="14400" step="60">
           </label>
         </div>
       </fieldset>
@@ -218,7 +219,9 @@
         <label class="check"><input type="checkbox" id="setAutoStart"> 开机自动启动</label>
       </fieldset>
 
-      <div class="panel-actions">
+            </div>
+
+<div class="panel-actions">
         <button id="btnSaveSettings" class="primary">保存设置</button>
         <button id="btnOpenLogDir">打开日志目录</button>
         <span class="save-hint" id="saveHint"></span>

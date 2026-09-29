@@ -52,8 +52,8 @@ const DEFAULT_SETTINGS = {
       engine: 'auto',
       language: 'zh-CN',
       voiceName: '',
-      // 播报文本只播报状态本身；需要更多信息可在「设置 → 提醒方式」里补充占位符
-      template: '已开服',
+      // 播报文本：默认「区服名 + 已开服」；可用 {server} 与 {ping} 占位符自行调整
+      template: '{server} 已开服',
       rate: 0,
       volume: 100,
     },
@@ -62,9 +62,10 @@ const DEFAULT_SETTINGS = {
       days: [4],
       start: '04:00',
       end: '16:00',
-      abnormalOfflineMinutes: 30,
+      // 时间字段统一「内部毫秒存储、界面秒展示」，避免各字段单位不一致
+      abnormalOfflineMs: 30 * 60 * 1000,
     },
-    repeatAlertMinutes: 0,
+    repeatAlertMs: 0,
     autoStart: false,
     // 标题栏窗口按钮的行为，可在「设置 → 通用」里切换
     minimizeAction: 'tray',    // 「—」：tray 最小化到托盘 | taskbar 最小化到任务栏
@@ -170,18 +171,38 @@ function writeJson(file, data) {
 
 // 历史默认值清单：仅当用户配置里仍是这些旧默认值时，才跟随新默认值升级；
 // 用户自己改过的文案一律不动（全局规则 §6.3：用户已保存的配置优先）。
-const LEGACY_VOICE_TEMPLATES = ['{server} 已开服，登录网关延时 {ping} 毫秒'];
+const LEGACY_VOICE_TEMPLATES = [
+  '{server} 已开服，登录网关延时 {ping} 毫秒',
+  '已开服',
+];
 
 /** 默认值升级迁移：返回是否发生了改动（用于决定是否落盘） */
 function migrateSettings(merged, raw) {
-  const rawTemplate = raw && raw.settings && raw.settings.voice
-    ? raw.settings.voice.template
-    : undefined;
+  let changed = false;
+  const rawSettings = (raw && raw.settings) || {};
+
+  // 1) 播报文本默认值升级：旧默认值 → 新默认值（用户自定义过的文案不动）
+  const rawTemplate = raw.settings && raw.settings.voice ? raw.settings.voice.template : undefined;
   if (LEGACY_VOICE_TEMPLATES.includes(rawTemplate)) {
     merged.settings.voice.template = DEFAULT_SETTINGS.settings.voice.template;
-    return true;
+    changed = true;
   }
-  return false;
+
+  // 2) 时间字段统一为毫秒：旧配置里这两个字段是「分钟」，换算后删除旧字段
+  if (typeof rawSettings.repeatAlertMinutes === 'number' && rawSettings.repeatAlertMs === undefined) {
+    merged.settings.repeatAlertMs = rawSettings.repeatAlertMinutes * 60 * 1000;
+    changed = true;
+  }
+  delete merged.settings.repeatAlertMinutes;
+
+  const rawMaint = rawSettings.maintenance || {};
+  if (typeof rawMaint.abnormalOfflineMinutes === 'number' && rawMaint.abnormalOfflineMs === undefined) {
+    merged.settings.maintenance.abnormalOfflineMs = rawMaint.abnormalOfflineMinutes * 60 * 1000;
+    changed = true;
+  }
+  if (merged.settings.maintenance) delete merged.settings.maintenance.abnormalOfflineMinutes;
+
+  return changed;
 }
 
 /** 读取设置（自动补齐默认值并落盘） */

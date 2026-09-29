@@ -254,18 +254,18 @@ function fillSettingsForm() {
   const maintenance = settings.maintenance || {};
   const baseline = settings.baseline || {};
 
-  $('setProbeTimeout').value = settings.probeTimeoutMs;
-  $('setDataWait').value = settings.dataWaitMs;
+  $('setProbeTimeout').value = Math.round((settings.probeTimeoutMs || 0) / 1000);
+  $('setDataWait').value = Math.round((settings.dataWaitMs || 0) / 1000);
   $('setMaxConcurrent').value = settings.maxConcurrent;
   $('setStrictPacket').checked = settings.strictPacketCheck === true;
   $('setDriftAlert').checked = settings.protocolDriftAlert !== false;
   $('setBaselineHost').value = baseline.host || '';
   $('setBaselinePort').value = baseline.port || 443;
 
-  $('setIntervalMaintenance').value = settings.intervalMaintenanceMs;
-  $('setIntervalIdle').value = settings.intervalIdleMs;
-  $('setIntervalOnline').value = settings.intervalOnlineMs;
-  $('setIntervalNetError').value = settings.intervalNetErrorMs;
+  $('setIntervalMaintenance').value = Math.round((settings.intervalMaintenanceMs || 0) / 1000);
+  $('setIntervalIdle').value = Math.round((settings.intervalIdleMs || 0) / 1000);
+  $('setIntervalOnline').value = Math.round((settings.intervalOnlineMs || 0) / 1000);
+  $('setIntervalNetError').value = Math.round((settings.intervalNetErrorMs || 0) / 1000);
   $('setStopOnOnline').checked = settings.stopOnOnline !== false;
 
   $('ntSound').checked = notify.sound === true;
@@ -273,10 +273,10 @@ function fillSettingsForm() {
   $('ntCornerPopup').checked = notify.cornerPopup === true;
   $('ntTopmost').checked = notify.topmostPopup === true;
   $('ntLaunchGame').checked = notify.launchGame === true;
-  $('setPopupDuration').value = notify.cornerPopupDurationMs;
+  $('setPopupDuration').value = Math.round((notify.cornerPopupDurationMs || 0) / 1000);
   $('setPopupStack').value = notify.cornerPopupMaxStack;
   $('setGamePath').value = notify.gamePath || '';
-  $('setRepeatAlert').value = settings.repeatAlertMinutes == null ? 0 : settings.repeatAlertMinutes;
+  $('setRepeatAlert').value = Math.round((settings.repeatAlertMs || 0) / 1000);
 
   $('setVoiceTemplate').value = voice.template || '';
   $('setVoiceRate').value = voice.rate == null ? 0 : voice.rate;
@@ -285,7 +285,7 @@ function fillSettingsForm() {
   $('setMaintEnabled').checked = maintenance.enabled === true;
   $('setMaintStart').value = maintenance.start || '04:00';
   $('setMaintEnd').value = maintenance.end || '16:00';
-  $('setMaintAbnormal').value = maintenance.abnormalOfflineMinutes;
+  $('setMaintAbnormal').value = Math.round((maintenance.abnormalOfflineMs || 0) / 1000);
 
   $('setAutoStart').checked = settings.autoStart === true;
   renderWindowActionSettings();
@@ -366,8 +366,8 @@ async function fillVoiceOptions(selected) {
 
 function collectSettings() {
   const base = JSON.parse(JSON.stringify(appState.settings || {}));
-  base.probeTimeoutMs = Number($('setProbeTimeout').value) || 2500;
-  base.dataWaitMs = Number($('setDataWait').value) || 1200;
+  base.probeTimeoutMs = (Number($('setProbeTimeout').value) || 3) * 1000;
+  base.dataWaitMs = (Number($('setDataWait').value) || 1) * 1000;
   base.maxConcurrent = Number($('setMaxConcurrent').value) || 4;
   base.strictPacketCheck = $('setStrictPacket').checked;
   base.protocolDriftAlert = $('setDriftAlert').checked;
@@ -378,10 +378,10 @@ function collectSettings() {
     cacheMs: (base.baseline && base.baseline.cacheMs) || 10000,
   };
 
-  base.intervalMaintenanceMs = Number($('setIntervalMaintenance').value) || 3000;
-  base.intervalIdleMs = Number($('setIntervalIdle').value) || 10000;
-  base.intervalOnlineMs = Number($('setIntervalOnline').value) || 0;
-  base.intervalNetErrorMs = Number($('setIntervalNetError').value) || 15000;
+  base.intervalMaintenanceMs = (Number($('setIntervalMaintenance').value) || 3) * 1000;
+  base.intervalIdleMs = (Number($('setIntervalIdle').value) || 10) * 1000;
+  base.intervalOnlineMs = (Number($('setIntervalOnline').value) || 0) * 1000;
+  base.intervalNetErrorMs = (Number($('setIntervalNetError').value) || 15) * 1000;
   base.stopOnOnline = $('setStopOnOnline').checked;
 
   base.notify = {
@@ -389,7 +389,7 @@ function collectSettings() {
     sound: $('ntSound').checked,
     voice: $('ntVoice').checked,
     cornerPopup: $('ntCornerPopup').checked,
-    cornerPopupDurationMs: Number($('setPopupDuration').value) || 8000,
+    cornerPopupDurationMs: (Number($('setPopupDuration').value) || 8) * 1000,
     cornerPopupMaxStack: Number($('setPopupStack').value) || 3,
     topmostPopup: $('ntTopmost').checked,
     launchGame: $('ntLaunchGame').checked,
@@ -409,13 +409,13 @@ function collectSettings() {
     days: collectWeekdays(),
     start: $('setMaintStart').value || '04:00',
     end: $('setMaintEnd').value || '16:00',
-    abnormalOfflineMinutes: Number($('setMaintAbnormal').value) || 30,
+    abnormalOfflineMs: (Number($('setMaintAbnormal').value) || 1800) * 1000,
   };
 
   // closeToTray 不再由界面控制：最小化按钮固定隐藏到托盘、关闭按钮固定退出程序，
   // 该配置字段保留仅为兼容既有配置文件，不再读写。
   base.autoStart = $('setAutoStart').checked;
-  base.repeatAlertMinutes = Number($('setRepeatAlert').value) || 0;
+  base.repeatAlertMs = (Number($('setRepeatAlert').value) || 0) * 1000;
   // 皮肤由标题栏的菜单管理，此处不覆盖（沿用 appState.settings.skin 的当前值）
 
   return base;
@@ -724,21 +724,18 @@ function bindEvents() {
     api.invoke('window:close').catch(() => {});
   });
 
-  // 窗口置顶开关（标题栏）：点击切换，状态用主色高亮表示，改动立即生效并落盘
+  // 窗口置顶开关（标题栏）：状态以主进程读回的真实值为准，避免"界面亮了但窗口没置顶"
   $('btnPin').addEventListener('click', async () => {
-    const next = !(appState.settings && appState.settings.alwaysOnTop === true);
-    appState.settings.alwaysOnTop = next;
-    renderPinButton();
-    const result = await api.invoke('window:set-topmost', { enabled: next });
-    if (result && result.ok === false) {
-      // 主进程拒绝时回滚界面状态，避免"看起来开了其实没开"
-      appState.settings.alwaysOnTop = !next;
-      renderPinButton();
-      setHint('saveHint', result.error || '窗口置顶切换失败', true);
+    const current = appState.settings && appState.settings.alwaysOnTop === true;
+    const result = await api.invoke('window:set-topmost', { enabled: !current });
+    if (!result || result.ok !== true) {
+      setHint('saveHint', (result && result.error) || '窗口置顶切换失败', true);
       return;
     }
+    appState.settings.alwaysOnTop = result.enabled === true;
+    renderPinButton();
     await persistSettings();
-    setHint('saveHint', next ? '窗口已置顶' : '已取消窗口置顶', false);
+    setHint('saveHint', appState.settings.alwaysOnTop ? '窗口已置顶' : '已取消窗口置顶', false);
   });
 
   // 选择游戏启动器路径（文件对话框由主进程弹出）
@@ -1091,12 +1088,12 @@ const PREVIEW_SETTINGS = {
     engine: 'auto',
     language: 'zh-CN',
     voiceName: '',
-    template: '已开服',
+    template: '{server} 已开服',
     rate: 0,
     volume: 100,
   },
-  maintenance: { enabled: true, days: [4], start: '04:00', end: '16:00', abnormalOfflineMinutes: 30 },
-  repeatAlertMinutes: 0,
+  maintenance: { enabled: true, days: [4], start: '04:00', end: '16:00', abnormalOfflineMs: 1800000 },
+  repeatAlertMs: 0,
   autoStart: false,
   minimizeAction: 'tray',
   closeAction: 'quit',
