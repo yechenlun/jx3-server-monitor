@@ -753,6 +753,20 @@ function bindEvents() {
     }
   });
 
+  // 恢复默认设置：确认框由主进程弹出；只重置设置项，不动监控目标与区服名单
+  $('btnResetSettings').addEventListener('click', async () => {
+    const result = await api.invoke('settings:reset');
+    if (!result || result.ok !== true) {
+      if (result && result.canceled) return;   // 用户主动取消，不提示
+      setHint('saveHint', (result && result.error) || '恢复默认设置失败', true);
+      return;
+    }
+    appState.settings = result.settings;
+    fillSettingsForm();
+    applySkin(appState.settings.skin);
+    setHint('saveHint', '已恢复默认设置（监控目标与区服名单未改动）', false);
+  });
+
   // 皮肤菜单（标题栏）：按钮开合面板，点击面板外收起
   $('btnSkin').addEventListener('click', (event) => {
     event.stopPropagation();
@@ -1467,6 +1481,11 @@ function createMockApi() {
       case 'app:pick-file':
         emitLog('info', '文件选择只在桌面程序中生效（浏览器预览无法打开系统对话框）');
         return { ok: false, error: '浏览器预览模式不支持文件选择' };
+
+      case 'settings:reset':
+        // 预览模式没有主进程确认框，直接返回预览用的默认设置
+        emitLog('info', '预览模式：设置已恢复为默认值');
+        return { ok: true, settings: JSON.parse(JSON.stringify(PREVIEW_SETTINGS)) };
 
       case 'serverlist:import':
       case 'serverlist:export':

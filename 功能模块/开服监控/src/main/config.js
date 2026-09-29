@@ -218,6 +218,22 @@ function loadSettings() {
   return merged;
 }
 
+/**
+ * 把「设置项」恢复为出厂默认值。
+ * 只重置 settings 段；监控目标（targets）与区服名单（servers.json）保持不动——
+ * 用户点的是"恢复默认设置"，不该顺带清掉他挑好的区服。
+ * @returns {object} 重置后的完整配置
+ */
+function resetSettings() {
+  const current = loadSettings();
+  const next = {
+    ...current,
+    settings: JSON.parse(JSON.stringify(DEFAULT_SETTINGS.settings)),
+  };
+  writeJson(SETTINGS_FILE, next);
+  return next;
+}
+
 function saveSettings(settings) {
   writeJson(SETTINGS_FILE, settings);
   return settings;
@@ -262,6 +278,7 @@ module.exports = {
   ensureDirs,
   loadSettings,
   saveSettings,
+  resetSettings,
   loadServers,
   saveServers,
   readJson,

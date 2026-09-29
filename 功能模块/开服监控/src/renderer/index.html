@@ -147,6 +147,11 @@
           <label class="row">播报文本
             <input type="text" id="setVoiceTemplate">
           </label>
+          <!-- 占位符说明直接写在界面里，用户不必翻文档就知道怎么拼「区服名 + 已开服」 -->
+          <p class="hint">
+            可用占位符：<code>{server}</code> = 当前区服名称，<code>{ping}</code> = 登录网关延时（毫秒）。
+            例如 <code>{server} 已开服</code> 会念成「蝶恋花 已开服」。
+          </p>
           <label class="row">发音人
             <select id="selVoice"></select>
           </label>
@@ -224,6 +229,7 @@
 <div class="panel-actions">
         <button id="btnSaveSettings" class="primary">保存设置</button>
         <button id="btnOpenLogDir">打开日志目录</button>
+        <button id="btnResetSettings" title="把设置项恢复为出厂默认值（不动监控目标与区服名单）">恢复默认</button>
         <span class="save-hint" id="saveHint"></span>
       </div>
     </section>

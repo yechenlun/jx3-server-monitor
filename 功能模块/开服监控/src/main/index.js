@@ -755,6 +755,29 @@ function registerIpc() {
     return { ok: true, enabled: actual };
   });
 
+  // 把「设置项」恢复为出厂默认：先弹系统确认框，避免误点毁掉调好的参数
+  ipcMain.handle('settings:reset', async () => {
+    if (!mainWindow || mainWindow.isDestroyed()) {
+      return { ok: false, error: '窗口尚未就绪' };
+    }
+    const answer = await dialog.showMessageBox(mainWindow, {
+      type: 'warning',
+      buttons: ['取消', '恢复默认'],
+      defaultId: 1,
+      cancelId: 0,
+      noLink: true,
+      title: '恢复默认设置',
+      message: '把所有设置项恢复为出厂默认值？',
+      detail: '监控目标与区服名单不会被改动。此操作无法撤销。',
+    });
+    if (answer.response !== 1) return { ok: false, canceled: true };
+
+    runtime.cfg = config.resetSettings();
+    if (logger) logger.info('设置已恢复为出厂默认值（监控目标与区服名单未改动）');
+    broadcastState();
+    return { ok: true, settings: runtime.cfg.settings };
+  });
+
   // 通用文件选择对话框：供「游戏启动器路径」等场景复用
   ipcMain.handle('app:pick-file', async (_event, payload) => {
     const options = payload || {};

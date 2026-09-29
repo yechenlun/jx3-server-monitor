@@ -25,6 +25,7 @@ const INVOKE_CHANNELS = [
   'window:close',
   'window:set-topmost',
   'app:pick-file',
+  'settings:reset',
 ];
 
 function subscribe(channel, callback) {
