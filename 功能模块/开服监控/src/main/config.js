@@ -182,7 +182,8 @@ function migrateSettings(merged, raw) {
   const rawSettings = (raw && raw.settings) || {};
 
   // 1) 播报文本默认值升级：旧默认值 → 新默认值（用户自定义过的文案不动）
-  const rawTemplate = raw.settings && raw.settings.voice ? raw.settings.voice.template : undefined;
+  //    必须用带守卫的 rawSettings：首次运行（还没有配置文件）时 raw 为 null
+  const rawTemplate = rawSettings.voice ? rawSettings.voice.template : undefined;
   if (LEGACY_VOICE_TEMPLATES.includes(rawTemplate)) {
     merged.settings.voice.template = DEFAULT_SETTINGS.settings.voice.template;
     changed = true;
@@ -275,6 +276,7 @@ module.exports = {
   DEFAULT_SERVERS,
   defaultTargets,
   deepMergeDefaults,
+  migrateSettings,
   ensureDirs,
   loadSettings,
   saveSettings,
