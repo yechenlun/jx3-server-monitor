@@ -4,6 +4,17 @@
 
 ![主界面](资料/预览截图/正式版v1.0.2-产物运行.png)
 
+## 下载
+
+| 版本 | 文件 | 大小 |
+|---|---|---|
+| **v1.0.2（最新）** | [jx3-server-monitor-v1.0.2-win64.zip](https://github.com/yechenlun/jx3-server-monitor/releases/download/v1.0.2/jx3-server-monitor-v1.0.2-win64.zip) | 139 MB |
+
+**Windows x64 免安装版**：解压到任意位置，双击 `剑网三开服监控.exe` 即可运行，无需安装。
+
+> 程序未做代码签名，首次运行 Windows 可能弹出 SmartScreen 提示，选「更多信息 → 仍要运行」即可。
+> 全部版本见 [Releases](https://github.com/yechenlun/jx3-server-monitor/releases)。
+
 ## 它解决什么问题
 
 剑网三每周维护结束后，各区服陆续开放，实际开服时间经常比公告早或晚。
